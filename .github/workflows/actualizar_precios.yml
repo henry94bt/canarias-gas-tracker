@@ -67,10 +67,18 @@ jobs:
           ALERTAS_CONFIG: ${{ secrets.ALERTAS_CONFIG }}
         run: python -m gastracker alertas
 
+      # Canal público. Se activa creando la variable TELEGRAM_CANAL (docs/canal-telegram.md).
+      - name: Publicar en el canal
+        if: vars.TELEGRAM_CANAL != ''
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CANAL: ${{ vars.TELEGRAM_CANAL }}
+        run: python -m gastracker canal
+
       - name: Guardar qué se avisó
         if: always()
         run: |
-          if [ -f datos/estado/alertas_enviadas.json ]; then
+          if [ -d datos/estado ]; then
             bash herramientas/subir.sh "data: estado de las alertas" datos/estado
           fi
 

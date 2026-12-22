@@ -27,6 +27,7 @@ flowchart LR
 | `analisis.py` | Consultas: variaciones, series y clasificación |
 | `web_datos.py` | JSON para la web |
 | `alertas.py`, `ranking.py` | Telegram e imagen semanal |
+| `canal.py` | Mensaje diario del canal público |
 | `diagnostico.py` | Prueba de acceso por capas |
 | `proceso.py`, `__main__.py` | Orden de los pasos y línea de órdenes |
 | `web/js/nucleo.js` | Cálculos de la web, incluidas las rutas. Sin DOM ni red |
