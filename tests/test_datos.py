@@ -93,7 +93,9 @@ def test_columna_nueva_o_ausente(cfg):
 
 def test_anomalias_se_marcan_pero_no_se_borran(cfg):
     lote = [estacion(str(i)) for i in range(30)] + [estacion("99", **{G95: "2,500"})]
-    df, inc = normalizar(respuesta(lote), cfg, {("5", "g95"): 1.10, ("6", "g95"): 1.42})
+    df, inc = normalizar(
+        respuesta(lote), cfg, {("5", "g95"): (1.10, 1.10), ("6", "g95"): (1.42, 1.42)}
+    )
     marcadas = df[df["calidad"] == "revisar"]
     assert set(zip(marcadas["id_estacion"], marcadas["combustible"], strict=True)) == {
         ("99", "g95"),

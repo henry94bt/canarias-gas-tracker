@@ -123,6 +123,34 @@ def test_un_precio_dudoso_no_sirve_de_referencia(cfg):
     assert u.loc["g95", "precio"] == 1.40
 
 
+def test_un_salto_que_se_mantiene_se_da_por_bueno(cfg):
+    """Caso real: la estación 15575 bajó de 1,568 a 1,169 y se quedó ahí."""
+    for n, precio in ((3, "1,568"), (2, "1,169"), (1, "1,169"), (0, "1,179")):
+        meter(cfg, precio, dias_atras(n))
+    df = Almacen(cfg).leer(combustible="g95").sort_values("fecha")
+    assert list(df["calidad"]) == ["ok", "revisar", "ok", "ok"]
+
+
+def test_una_errata_de_un_dia_no_estropea_los_siguientes(cfg):
+    for n, precio in ((2, "1,400"), (1, "2,222"), (0, "1,400")):
+        meter(cfg, precio, dias_atras(n))
+    df = Almacen(cfg).leer(combustible="g95").sort_values("fecha")
+    assert list(df["calidad"]) == ["ok", "revisar", "ok"]
+
+
+def test_reclasificar_corrige_un_historico_rellenado_a_saltos(cfg):
+    meter(cfg, "1,568", dias_atras(3))
+    meter(cfg, "1,179", HOY)  # se marca: aún no se conoce el día intermedio
+    meter(cfg, "1,169", dias_atras(1))
+    a = Almacen(cfg)
+    precios = list(a.leer(combustible="g95").sort_values("fecha")["precio"])
+    assert a.reclasificar() == 1
+    df = a.leer(combustible="g95").sort_values("fecha")
+    assert list(df["calidad"]) == ["ok", "revisar", "ok"] and list(df["precio"]) == precios
+    assert [i["fecha"] for i in a.incidencias(HOY.year)] == [dias_atras(1).isoformat()]
+    assert a.reclasificar() == 0
+
+
 def test_bloqueo_impide_dos_ejecuciones(cfg):
     with bloqueo(cfg), pytest.raises(EjecucionEnCurso), bloqueo(cfg):
         pass

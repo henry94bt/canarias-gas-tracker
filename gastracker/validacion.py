@@ -18,6 +18,8 @@ COLUMNAS = [
     "codigo_postal", "localidad", "municipio", "id_municipio", "isla", "provincia", "latitud",
     "longitud", "horario", "tipo_venta", "fuente_actualizada", "consultado_en", "origen",
 ]  # fmt: skip
+# Por (estación, combustible): último precio válido y último publicado, fuera válido o no.
+Previos = dict[tuple[str, str], tuple[float | None, float | None]]
 CLAVE = ["fecha", "id_estacion", "combustible"]
 
 # La API no da la marca aparte: se deduce del rótulo. El orden importa (TGAS antes que BP, etc.).
@@ -62,12 +64,11 @@ def _coordenadas(e: dict) -> tuple[float | None, float | None]:
 
 
 def normalizar(
-    resp: Respuesta, cfg: Config, ultimos: dict[tuple[str, str], float] | None = None
+    resp: Respuesta, cfg: Config, previos: Previos | None = None
 ) -> tuple[pd.DataFrame, list[dict]]:
     """Estaciones canarias en formato largo (una fila por estación y combustible).
 
-    `ultimos` son los últimos precios válidos por (estación, combustible) y sirven para detectar
-    saltos raros. Devuelve la tabla y la lista de incidencias de calidad.
+    `previos` sirve para detectar saltos raros. Devuelve la tabla y las incidencias de calidad.
     """
     incidencias: list[dict] = []
 
@@ -150,22 +151,41 @@ def normalizar(
 
     df = pd.DataFrame(filas, columns=COLUMNAS)
     if not df.empty:
-        _marcar_anomalias(df, cfg, ultimos or {}, anotar)
+        incidencias += marcar_anomalias(df, cfg, previos or {})
     return df.sort_values(["id_estacion", "combustible"], ignore_index=True), incidencias
 
 
-def _marcar_anomalias(df: pd.DataFrame, cfg: Config, ultimos: dict, anotar) -> None:
-    """Marca como «revisar» lo que se aparta mucho de la mediana del día o de su último precio."""
-    mediana = df.groupby("combustible")["precio"].transform("median")
-    grupo = df.groupby("combustible")["precio"].transform("size")
-    lejos = ((df["precio"] / mediana - 1).abs() > cfg.calidad["desviacion_mediana"]) & (grupo >= 20)
-    for i in df.index[lejos]:
-        df.loc[i, "calidad"] = "revisar"
-        f = df.loc[i]
-        anotar("lejos_de_la_mediana", f"{f.precio} frente a {mediana[i]:.3f}",
-               f.id_estacion, f.combustible)  # fmt: skip
-    for i, f in df.iterrows():
-        previo = ultimos.get((f.id_estacion, f.combustible))
-        if previo and abs(f.precio / previo - 1) > cfg.calidad["salto_maximo"]:
-            df.loc[i, "calidad"] = "revisar"
-            anotar("salto_brusco", f"de {previo} a {f.precio}", f.id_estacion, f.combustible)
+REGLAS_ANOMALIA = {"lejos_de_la_mediana", "salto_brusco"}
+
+
+def marcar_anomalias(df: pd.DataFrame, cfg: Config, previos: Previos) -> list[dict]:
+    """Pone `calidad` en cada fila y devuelve las incidencias.
+
+    Es «revisar» lo que se aparta mucho de la mediana del día, o lo que salta de golpe frente a su
+    último precio válido. Si el salto se repite en el siguiente dato, se da por confirmado: así una
+    bajada real solo queda en revisión el primer día.
+    """
+    df["calidad"] = "ok"
+    incidencias = []
+    grupos = df.groupby("combustible")["precio"]
+    medianas, tamanos = grupos.transform("median"), grupos.transform("size")
+    salto = cfg.calidad["salto_maximo"]
+    for f, mediana, tamano in zip(df.itertuples(), medianas, tamanos, strict=True):
+        motivos = []
+        if tamano >= 20 and abs(f.precio / mediana - 1) > cfg.calidad["desviacion_mediana"]:
+            motivos.append(("lejos_de_la_mediana", f"{f.precio} frente a {mediana:.3f}"))
+        valido, observado = previos.get((f.id_estacion, f.combustible), (None, None))
+        if (
+            valido
+            and abs(f.precio / valido - 1) > salto
+            and not (observado and abs(f.precio / observado - 1) <= salto)
+        ):
+            motivos.append(("salto_brusco", f"de {valido} a {f.precio}"))
+        if motivos:
+            df.loc[f.Index, "calidad"] = "revisar"
+            incidencias += [
+                {"fecha": f.fecha, "regla": regla, "id_estacion": f.id_estacion,
+                 "combustible": f.combustible, "detalle": detalle}
+                for regla, detalle in motivos
+            ]  # fmt: skip
+    return incidencias

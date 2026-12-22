@@ -94,6 +94,12 @@ def _verificar(cfg: Config, a: argparse.Namespace) -> None:
         print(f"Días sin datos: {', '.join(map(str, faltan)) or 'ninguno'}")
 
 
+def _reclasificar(cfg: Config, a: argparse.Namespace) -> None:
+    with bloqueo(cfg):
+        print(f"Filas que cambian de calidad: {Almacen(cfg).reclasificar()}")
+        web_datos.generar(cfg)
+
+
 def _copia(cfg: Config, a: argparse.Namespace) -> None:
     print(Almacen(cfg).copiar(a.destino))
 
@@ -158,6 +164,7 @@ def _opciones() -> argparse.ArgumentParser:
     s.add_argument("--base", help="otra dirección base, para comparar")
 
     orden("verificar", _verificar, "Relee el histórico y lista los días que faltan")
+    orden("reclasificar", _reclasificar, "Reaplica las reglas de anomalía a todo el histórico")
     s = orden("copia", _copia, "Copia de seguridad de datos/ con huellas SHA-256")
     s.add_argument("destino", type=Path)
     s = orden("restaurar", _restaurar, "Repone archivos desde una copia")

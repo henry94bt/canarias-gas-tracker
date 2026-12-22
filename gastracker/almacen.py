@@ -21,7 +21,7 @@ import pandas as pd
 
 from .config import Config
 from .errores import EjecucionEnCurso, ErrorDatos
-from .validacion import CLAVE, COLUMNAS
+from .validacion import CLAVE, COLUMNAS, REGLAS_ANOMALIA, Previos, marcar_anomalias
 
 CAMPOS_INCIDENCIA = ["fecha", "regla", "id_estacion", "combustible", "detalle"]
 _BLOQUEO_CADUCA = 2 * 3600
@@ -124,17 +124,56 @@ class Almacen:
         df = df[df["calidad"] == "ok"].sort_values("fecha")
         return df.drop_duplicates(["id_estacion", "combustible"], keep="last")
 
+    def previos(self, antes_de: date, dias: int = 30) -> Previos:
+        """Último precio válido y último publicado de cada estación, para detectar saltos."""
+        df = self.leer(
+            desde=antes_de - timedelta(days=dias),
+            hasta=antes_de - timedelta(days=1),
+            columnas=["fecha", "id_estacion", "combustible", "precio", "calidad"],
+        ).sort_values("fecha")
+        clave = ["id_estacion", "combustible"]
+        observado = df.drop_duplicates(clave, keep="last").set_index(clave)["precio"]
+        valido = df[df["calidad"] == "ok"].drop_duplicates(clave, keep="last")
+        valido = valido.set_index(clave)["precio"].to_dict()
+        return {k: (valido.get(k), p) for k, p in observado.items()}
+
     # --- calidad -------------------------------------------------------------------------------
+
+    def incidencias(self, ano: int) -> list[dict]:
+        ruta = self.cfg.incidencias / f"incidencias-{ano}.csv"
+        if not ruta.exists():
+            return []
+        with ruta.open(encoding="utf-8", newline="") as f:
+            return list(csv.DictReader(f))
 
     def anotar_incidencias(self, dia: date, incidencias: list[dict]) -> None:
         """Sustituye las incidencias de ese día en el CSV del año."""
         ruta = self.cfg.incidencias / f"incidencias-{dia.year}.csv"
-        previas: list[dict] = []
-        if ruta.exists():
-            with ruta.open(encoding="utf-8", newline="") as f:
-                previas = [x for x in csv.DictReader(f) if x["fecha"] != dia.isoformat()]
+        previas = [x for x in self.incidencias(dia.year) if x["fecha"] != dia.isoformat()]
         todas = sorted(previas + incidencias, key=lambda x: x["fecha"])
         escribir_atomico(ruta, a_csv(todas, CAMPOS_INCIDENCIA))
+
+    def reclasificar(self) -> int:
+        """Vuelve a aplicar las reglas de anomalía a todo el histórico, en orden.
+
+        Hace falta al cambiar los umbrales o al rellenar huecos intermedios. Solo toca `calidad`:
+        los precios no cambian. Devuelve cuántas filas cambiaron.
+        """
+        cambios = 0
+        for dia in self.dias():
+            df = pd.read_parquet(self.ruta(dia))
+            antes = df["calidad"].copy()
+            incidencias = marcar_anomalias(df, self.cfg, self.previos(dia))
+            distintas = int((df["calidad"] != antes).sum())
+            if distintas:
+                self.guardar(df, dia)
+                cambios += distintas
+            otras = [
+                x for x in self.incidencias(dia.year)
+                if x["fecha"] == dia.isoformat() and x["regla"] not in REGLAS_ANOMALIA
+            ]  # fmt: skip
+            self.anotar_incidencias(dia, otras + incidencias)
+        return cambios
 
     # --- integridad y copias -------------------------------------------------------------------
 

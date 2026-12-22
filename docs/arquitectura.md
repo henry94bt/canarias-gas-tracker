@@ -45,7 +45,7 @@ flowchart LR
 
 **Librerías y tipografías dentro del repositorio.** Sin CDN: nada externo puede cambiar el código que se ejecuta en la web.
 
-**Los precios raros se marcan, no se corrigen.** Fuera de rango: se descarta y se anota. Lejos de la mediana o con un salto brusco: se guarda con `calidad = revisar` y no entra en la web, las alertas ni el ranking.
+**Los precios raros se marcan, no se corrigen.** Fuera de rango: se descarta y se anota. Lejos de la mediana o con un salto brusco: se guarda con `calidad = revisar` y no entra en la web, las alertas ni el ranking. Si el salto se repite en el siguiente dato, se da por bueno: una bajada real queda en revisión solo el primer día y la alerta llega con un día de retraso.
 
 ## Persistencia y riesgos
 

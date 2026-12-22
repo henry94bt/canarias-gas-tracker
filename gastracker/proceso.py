@@ -22,11 +22,7 @@ def incorporar(cfg: Config, resp: Respuesta, sustituir: bool = False) -> int:
     dia = resp.fecha
     filas = 0
     if sustituir or not almacen.ruta(dia).exists():
-        ultimos = {
-            (f.id_estacion, f.combustible): f.precio
-            for f in almacen.ultimos_validos(dia).itertuples()
-        }
-        df, incidencias = normalizar(resp, cfg, ultimos)
+        df, incidencias = normalizar(resp, cfg, almacen.previos(dia))
         estaciones = df["id_estacion"].nunique()
         if estaciones < cfg.api["minimo_canarias"]:
             raise ErrorDatos(f"Solo {estaciones} estaciones canarias válidas el {dia}")
