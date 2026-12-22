@@ -160,10 +160,23 @@ class Almacen:
         los precios no cambian. Devuelve cuántas filas cambiaron.
         """
         cambios = 0
+        # Se arrastra lo ya leído en vez de releer 30 días por paso. Misma ventana que previos().
+        validos: dict[tuple[str, str], tuple[date, float]] = {}
+        observados: dict[tuple[str, str], tuple[date, float]] = {}
         for dia in self.dias():
+            limite = dia - timedelta(days=30)
+            previos = {
+                k: (validos[k][1] if k in validos and validos[k][0] >= limite else None, p)
+                for k, (d, p) in observados.items()
+                if d >= limite
+            }
             df = pd.read_parquet(self.ruta(dia))
             antes = df["calidad"].copy()
-            incidencias = marcar_anomalias(df, self.cfg, self.previos(dia))
+            incidencias = marcar_anomalias(df, self.cfg, previos)
+            for f in df.itertuples():
+                observados[f.id_estacion, f.combustible] = (dia, f.precio)
+                if f.calidad == "ok":
+                    validos[f.id_estacion, f.combustible] = (dia, f.precio)
             distintas = int((df["calidad"] != antes).sum())
             if distintas:
                 self.guardar(df, dia)
