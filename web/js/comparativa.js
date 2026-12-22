@@ -43,7 +43,8 @@ function pintar() {
 }
 
 function grafico(pares, nombre) {
-  const W = 920, H = 340, m = { a: 26, d: 84, b: 30, i: 48 };
+  // Se dibuja al ancho real para que el texto no encoja en el móvil.
+  const W = Math.max(300, Math.round($("grafico").clientWidth) || 920), estrecho = W < 600, H = estrecho ? 296 : 340, m = { a: estrecho ? 42 : 26, d: 84, b: 30, i: 48 };
   const t = (f) => new Date(f).getTime();
   const x0 = t(pares[0].fecha), x1 = Math.max(t(pares.at(-1).fecha), x0 + 864e5);
   const valores = pares.flatMap((p) => [p.canarias, p.peninsula]);
@@ -58,7 +59,7 @@ function grafico(pares, nombre) {
     s.append(svg("line", { x1: m.i, x2: W - m.d, y1: Y(v), y2: Y(v), stroke: "#d5deea" }),
       svg("text", { x: m.i - 8, y: Y(v) + 4, "text-anchor": "end" }, euros(v, 2)));
   }
-  const marcas = Math.min(6, pares.length);
+  const marcas = Math.min(Math.max(2, Math.floor((W - 130) / 110)), 6, pares.length);
   const vistas = new Set();
   for (let i = 0; i < marcas; i++) {
     const p = pares[Math.round((i * (pares.length - 1)) / Math.max(1, marcas - 1))];
@@ -66,10 +67,11 @@ function grafico(pares, nombre) {
     vistas.add(p.fecha);
     s.append(svg("text", { x: X(p.fecha), y: H - 8, "text-anchor": "middle" }, fechaCorta(p.fecha)));
   }
-  for (const [f, texto] of HITOS) {
+  for (const [i, [f, texto]] of HITOS.entries()) {
     if (t(f) <= x0 || t(f) >= x1) continue;
-    s.append(svg("line", { x1: X(f), x2: X(f), y1: m.a - 8, y2: H - m.b, stroke: "#51617a", "stroke-width": 1.5, "stroke-dasharray": "6 4" }),
-      svg("text", { x: X(f) + 6, y: m.a - 4 }, texto));
+    const alto = estrecho && i % 2 === 0 ? 16 : 0; // a distinta altura para que no se pisen
+    s.append(svg("line", { x1: X(f), x2: X(f), y1: m.a - 8 - alto, y2: H - m.b, stroke: "#51617a", "stroke-width": 1.5, "stroke-dasharray": "6 4" }),
+      svg("text", { x: X(f) + 6, y: m.a - 4 - alto }, texto));
   }
   for (const [clave, titulo] of SERIES) {
     const color = `var(--serie-${clave})`;
@@ -156,6 +158,12 @@ try {
   $("combustible").value = "diesel" in datos.combustibles ? "diesel" : Object.keys(datos.combustibles)[0];
   for (const id of ["periodo", "combustible"]) $(id).addEventListener("change", pintar);
   pintar();
+  let ancho = innerWidth;
+  addEventListener("resize", () => {
+    if (innerWidth === ancho) return; // en el móvil, la barra del navegador solo cambia el alto
+    ancho = innerWidth;
+    pintar();
+  });
 } catch (e) {
   console.error(e);
   $("error").hidden = false;
