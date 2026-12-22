@@ -1,0 +1,55 @@
+name: Ranking y copia semanal
+
+# Deja archivos para descargar en la propia ejecución. No publica nada en ningún sitio.
+on:
+  schedule:
+    - cron: '30 15 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ranking:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+          cache: pip
+      - run: python -m pip install --quiet -r requirements.txt
+      - run: |
+          python -m gastracker ranking --modo islas
+          python -m gastracker ranking --modo general
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ranking-semanal
+          path: salida/*.png
+          if-no-files-found: error
+          retention-days: 90
+
+  copia:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+          cache: pip
+      - run: python -m pip install --quiet -r requirements.txt
+      - run: |
+          python -m gastracker verificar
+          python -m gastracker copia salida/copia-datos.zip
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: copia-datos
+          path: salida/copia-datos.zip
+          if-no-files-found: error
+          retention-days: 90

@@ -1,36 +1,73 @@
-name: Actualizar Precios Canarias
+name: Actualizar precios
 
+# La segunda pasada solo pide datos si la primera no los consiguió (--si-falta).
 on:
   schedule:
-    - cron: '0 7 * * *'   # 07:00 UTC = 08:00 hora canaria en invierno
-  workflow_dispatch:        # Permite ejecutarlo a mano cuando quieras
+    - cron: '17 7 * * *'
+    - cron: '47 13 * * *'
+  workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
+
+# Nunca dos escrituras de datos a la vez: la segunda espera a la primera.
+concurrency:
+  group: datos
+  cancel-in-progress: false
 
 jobs:
-  build:
-    runs-on: ubuntu-latest
+  actualizar:
+    # Plan de contingencia: con la variable RUNNER del repositorio se cambia de máquina sin
+    # tocar código (docs/runner-autoalojado.md). Sin ella, se usan las de GitHub.
+    runs-on: ${{ vars.RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 25
+    permissions:
+      contents: write
+    defaults:
+      run:
+        shell: bash
     steps:
-      - name: Descargar código
-        uses: actions/checkout@v4
-
-      - name: Configurar Python
-        uses: actions/setup-python@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: '3.10'
+          python-version: '3.12'
+          cache: pip
+      - run: python -m pip install --quiet -r requirements.txt
 
-      - name: Instalar librerías
-        run: pip install requests pandas folium pytz
+      - name: Descargar, validar y guardar
+        run: python -m gastracker actualizar --si-falta
 
-      - name: Ejecutar script de precios
-        run: python mapa_pro.py
+      - name: Comprobar el histórico
+        run: python -m gastracker verificar
 
-      - name: Subir cambios a GitHub
+      - name: Subir los datos
         run: |
-          git config --global user.name 'GitHub Action'
-          git config --global user.email 'action@github.com'
-          git pull --rebase --autostash origin main
-          git add index.html historico_precios.csv
-          git commit -m "Actualización automática de precios: $(date +'%Y-%m-%d')" || exit 0
-          git push
+          bash herramientas/subir.sh "data: precios del $(TZ=Atlantic/Canary date +%F)" datos
+
+      # Va después de subir: si el envío falla, los datos ya están a salvo.
+      - name: Avisar de bajadas
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          ALERTAS_CONFIG: ${{ secrets.ALERTAS_CONFIG }}
+        run: python -m gastracker alertas
+
+      - name: Guardar qué se avisó
+        if: always()
+        run: |
+          if [ -f datos/estado/alertas_enviadas.json ]; then
+            bash herramientas/subir.sh "data: estado de las alertas" datos/estado
+          fi
+
+      - name: Avisar del fallo
+        if: failure()
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          ENLACE_EJECUCION: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          if [ -n "$TELEGRAM_BOT_TOKEN" ] && [ -n "$TELEGRAM_CHAT_ID" ]; then
+            python -m gastracker avisar-fallo
+          else
+            echo "Telegram sin configurar: queda el correo de GitHub"
+          fi
