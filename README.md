@@ -1,6 +1,6 @@
 # ⛽ Canarias Gas Tracker
 
-Precio de los carburantes en todas las gasolineras de Canarias, con datos oficiales y actualización diaria. Mapa, buscador de la gasolinera que más compensa en tu ruta, comparativa con la península, histórico, alertas por Telegram e imagen semanal para redes.
+Precio de los carburantes en todas las gasolineras de Canarias, con datos oficiales. Mapa, buscador de la gasolinera que más compensa en tu ruta, comparativa con la península, histórico, alertas por Telegram e imagen semanal para redes.
 
 **Web:** https://henry94bt.github.io/canarias-gas-tracker/
 
@@ -87,7 +87,7 @@ Paso a paso: [docs/telegram.md](docs/telegram.md).
 
 GitHub puede retrasar horas las ejecuciones programadas. Si algo falla, manda un correo al dueño, y también un Telegram si está configurado.
 
-**Runner propio:** no hace falta. Si algún día GitHub no llega a la API, está preparado en [docs/runner-autoalojado.md](docs/runner-autoalojado.md).
+**Ojo:** el 22 de diciembre de 2026 la API no aceptaba conexiones desde las máquinas de GitHub, así que la descarga diaria falla ahí ([diagnóstico](docs/diagnostico-api.md)). Hay que lanzarla desde un equipo que sí conecte: [tarea programada o runner propio](docs/runner-autoalojado.md).
 
 **GitHub Pages:** Settings > Pages > Deploy from a branch, `main`, carpeta raíz. Se publica al subir cambios.
 

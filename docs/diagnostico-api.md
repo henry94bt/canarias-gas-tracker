@@ -11,7 +11,9 @@ El tracker lleva parado desde el 3 de diciembre porque **el servicio cambió de 
 | Antigua, parada | `https://sedeaplicaciones.minetur.gob.es/ServiciosRESTCarburantes/PreciosCarburantes` |
 | Nueva | `https://energia.serviciosmin.gob.es/ServiciosRESTCarburantes/PreciosCarburantes` |
 
-Hay además un segundo problema, anterior y más leve: cortes de conexión sueltos.
+**Pero la dirección nueva no acepta conexiones desde GitHub.** Se comprobó al subir la rama (problema 3). Con las máquinas de GitHub, la descarga diaria sigue sin funcionar.
+
+Hay además un problema anterior y más leve: cortes de conexión sueltos.
 
 ## Problema 1: 503 permanente desde el 3 de diciembre
 
@@ -45,6 +47,18 @@ Encaja con un cortafuegos que rechaza ciertas IP compartidas de centros de datos
 | TLS | Descartado | La conexión se corta durante el saludo TLS o después |
 | Cambio de esquema o de lectura | Descartado | Descartado |
 
+## Problema 3: la dirección nueva no responde a GitHub
+
+Dos pruebas el 22 de diciembre de 2026, en ejecuciones y regiones distintas, y una de contraste:
+
+| Desde | Hora UTC | DNS | TCP | Resultado |
+|---|---|---|---|---|
+| GitHub, Azure `westus2` | 22:11 | 28 ms | agota 10 s | `fallo_tcp` |
+| GitHub, Azure `northcentralus` | 22:12 | 19 ms | agota 10 s | `fallo_tcp` |
+| Conexión doméstica en Canarias | entre las dos | 33 ms | 32 ms | HTTP 200 |
+
+El nombre se resuelve y el servidor está en marcha, pero la conexión no llega a abrirse. **Lo más probable es un filtro por origen** en el cortafuegos: por centro de datos o por país, no se puede saber desde aquí. No es un límite de peticiones, porque no llega a haber ninguna. Son dos muestras: basta para no contar con GitHub, no para afirmar cuál es la regla.
+
 ## Otros fallos encontrados en el código anterior
 
 - **Se perdían unas 68 gasolineras al día.** El histórico quitaba «duplicados» por rótulo y municipio, y hay muchas REPSOL o DISA en el mismo municipio.
@@ -58,19 +72,22 @@ Encaja con un cortafuegos que rechaza ciertas IP compartidas de centros de datos
 | | GitHub + dirección nueva | Runner en casa | Pedir autorización | Otros canales oficiales |
 |---|---|---|---|---|
 | Condiciones de uso | Cumple: datos reutilizables citando la fuente | Cumple | Cumple | Cumple |
-| Resuelve el problema 1 | **Sí** | **No** por sí solo | No | Sí |
-| Fiabilidad | Buena, con dos pasadas y recuperación | Depende de que el equipo esté encendido | — | Buena |
+| Resuelve el problema 1 | Sí | Con la dirección nueva, sí | No | Sí |
+| Resuelve el problema 3 | **No** | **Sí** | Si la conceden | No: mismo servidor |
+| Fiabilidad | Nula mientras siga el filtro | Depende de que el equipo esté encendido | — | Buena |
 | Coste | 0 € | Luz y mantenimiento | 0 € y espera | 0 € |
 | Seguridad | Máquina limpia en cada ejecución | Riesgo alto en un repositorio público | — | — |
 | Depende de tu equipo | No | Sí | No | No |
 
-Elegido: **máquinas de GitHub con la dirección nueva**, más:
+Lo implementado usa **las máquinas de GitHub con la dirección nueva**. Mientras dure el filtro no basta: la descarga tiene que salir de un equipo que sí conecte ([tarea programada o runner](runner-autoalojado.md)) o hay que conseguir que el Ministerio lo permita ([solicitud](solicitud-ministerio.md)). No se usan proxies ni cambios de IP para saltárselo.
+
+Esto vale en cualquiera de los casos:
 
 1. **Reintentos moderados.** Cuatro intentos, con 20, 40 y 80 segundos de espera, y solo si el fallo es pasajero. Se respeta `Retry-After`. Un 403 no se reintenta y una respuesta cortada, solo una vez.
 2. **Segunda pasada a las 13:47 UTC**, que solo vuelve a pedir el día si falta, y reintenta los huecos de la última semana.
 3. **Histórico oficial.** La misma API da los precios de cualquier día pasado (`EstacionesTerrestresHist`). Si un día falla, al siguiente se pide ese día. Un corte suelto deja de ser una pérdida de datos.
 
-Planes de contingencia, preparados y sin activar: [runner propio](runner-autoalojado.md) y [solicitud al Ministerio](solicitud-ministerio.md).
+Ninguno de los dos planes está activado todavía.
 
 ## Condiciones de uso
 

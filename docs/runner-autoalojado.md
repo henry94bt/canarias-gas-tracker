@@ -1,6 +1,6 @@
 # Plan B: ejecutar la descarga en tu equipo
 
-**No está activado y hoy no hace falta.** Solo tiene sentido si las máquinas de GitHub dejan de llegar a la API y tu conexión sí llega. Compruébalo antes en los dos sitios con `python -m gastracker diagnostico`.
+**No está activado, pero ahora mismo hace falta:** el 22 de diciembre de 2026 las máquinas de GitHub no podían conectar con la API y una conexión doméstica sí ([detalle](diagnostico-api.md)). Para repetir la prueba en los dos sitios: `python -m gastracker diagnostico`.
 
 > **Riesgo.** El repositorio es público. GitHub [desaconseja](https://docs.github.com/es/actions/reference/security/secure-use) los runners propios en repositorios públicos: alguien puede mandar una pull request con un workflow que ejecute código en tu equipo.
 
