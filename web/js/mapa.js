@@ -262,18 +262,29 @@ function conectar() {
   });
   mapa.on("click", () => { $("hallazgos").hidden = true; });
 
+  // Solo hay un marcado pendiente: empezar otro cancela el anterior y repetir el botón lo anula.
+  let pendiente = null;
+  const cancelar = () => {
+    if (!pendiente) return;
+    pendiente.boton.textContent = pendiente.texto;
+    mapa.getContainer().style.cursor = "";
+    pendiente = null;
+  };
+  mapa.on("click", ({ latlng: p }) => {
+    if (!pendiente) return;
+    const cual = pendiente.boton.dataset.marcar;
+    cancelar();
+    fijar(cual, [p.lat, p.lng], `${p.lat.toFixed(4)}, ${p.lng.toFixed(4)}`);
+  });
   for (const b of document.querySelectorAll("[data-marcar]")) {
     b.addEventListener("click", () => {
-      const cual = b.dataset.marcar;
-      const antes = b.textContent;
+      const repetido = pendiente?.boton === b;
+      cancelar();
+      if (repetido) return;
+      pendiente = { boton: b, texto: b.textContent };
       b.textContent = "Pulsa el punto en el mapa";
       mapa.getContainer().style.cursor = "crosshair";
       mapa.getContainer().scrollIntoView({ block: "nearest" });
-      mapa.once("click", ({ latlng: p }) => {
-        b.textContent = antes;
-        mapa.getContainer().style.cursor = "";
-        fijar(cual, [p.lat, p.lng], `${p.lat.toFixed(4)}, ${p.lng.toFixed(4)}`);
-      });
     });
   }
   $("aqui").addEventListener("click", () => {
