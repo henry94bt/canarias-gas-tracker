@@ -1,6 +1,6 @@
 # ⛽ Canarias Gas Tracker
 
-Precio de los carburantes en todas las gasolineras de Canarias, con datos oficiales. Mapa, buscador de la gasolinera que más compensa en tu ruta, comparativa con la península, histórico, alertas por Telegram e imagen semanal para redes.
+Precio de los carburantes en todas las gasolineras de Canarias, con datos oficiales y actualización diaria. Mapa, buscador de la gasolinera que más compensa en tu ruta, comparativa con la península, histórico, alertas por Telegram e imagen semanal para redes.
 
 **Web:** https://henry94bt.github.io/canarias-gas-tracker/
 
@@ -80,14 +80,14 @@ Paso a paso: [docs/telegram.md](docs/telegram.md).
 
 | Workflow | Cuándo | Qué hace |
 |---|---|---|
-| Actualizar precios | 7:17 y 13:47 UTC | Descarga, valida, sube `datos/` y avisa. Después recupera los huecos de la última semana. La segunda pasada solo vuelve a pedir el día si falló la primera |
+| Actualizar precios | Al llegar datos nuevos y a las 18:47 UTC | Envía las alertas. Por la tarde comprueba que está el día y, si falta, intenta pedirlo |
 | Ranking y copia semanal | Lunes, 15:30 UTC | Deja las imágenes y una copia de `datos/` como artefactos (90 días) |
 | Tests | Cada cambio | Ruff y pytest |
 | Diagnóstico de la API | A mano | Prueba el acceso desde GitHub |
 
 GitHub puede retrasar horas las ejecuciones programadas. Si algo falla, manda un correo al dueño, y también un Telegram si está configurado.
 
-**Ojo:** el 22 de diciembre de 2026 la API no aceptaba conexiones desde las máquinas de GitHub, así que la descarga diaria falla ahí ([diagnóstico](docs/diagnostico-api.md)). Hay que lanzarla desde un equipo que sí conecte: [tarea programada o runner propio](docs/runner-autoalojado.md).
+**La descarga sale de un equipo propio.** La API no acepta conexiones desde GitHub ([diagnóstico](docs/diagnostico-api.md)), así que una tarea programada de Windows baja los precios cada mañana y los sube: [docs/descarga-local.md](docs/descarga-local.md). La alternativa del runner está en [docs/runner-autoalojado.md](docs/runner-autoalojado.md).
 
 **GitHub Pages:** Settings > Pages > Deploy from a branch, `main`, carpeta raíz. Se publica al subir cambios.
 
@@ -111,7 +111,7 @@ API del Ministerio → validación → Parquet por día → JSON → web estáti
 │   └── web/*.json                 Lo que lee la web
 ├── tests/
 ├── docs/
-├── herramientas/                  Subida de datos y capturas
+├── herramientas/                  Descarga diaria, subida de datos y capturas
 └── historico_precios.csv          Histórico antiguo, conservado tal cual
 ```
 
