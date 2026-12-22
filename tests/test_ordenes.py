@@ -1,9 +1,7 @@
 """La línea de órdenes y el script que sube los datos."""
 
-import os
-import shutil
+import runpy
 import subprocess
-from pathlib import Path
 
 import pytest
 import yaml
@@ -65,17 +63,11 @@ def test_el_workflow_sube_lo_de_hoy_antes_de_recuperar():
     assert trabajo["steps"][paso("gastracker recuperar")]["continue-on-error"] is True
 
 
-def _bash() -> str | None:
-    if os.name != "nt":
-        return shutil.which("bash")
-    git = shutil.which("git")  # en Windows, `bash` a secas puede ser el de WSL
-    for base in Path(git).parents if git else ():
-        if (base / "bin" / "bash.exe").exists():
-            return str(base / "bin" / "bash.exe")
-    return None
+tarea = runpy.run_path(str(RAIZ / "herramientas" / "tarea_diaria.py"))
+BASH = tarea["bash"]()
 
 
-@pytest.mark.skipif(not _bash(), reason="hace falta bash")
+@pytest.mark.skipif(not BASH, reason="hace falta bash")
 def test_subir_se_recoloca_si_alguien_subio_antes(tmp_path):
     def git(*a, en=tmp_path):
         r = subprocess.run(["git", *a], cwd=en, capture_output=True, text=True, encoding="utf-8")
@@ -95,7 +87,7 @@ def test_subir_se_recoloca_si_alguien_subio_antes(tmp_path):
         (tmp_path / clon / nombre).write_text(clon)
         guion = (RAIZ / "herramientas" / "subir.sh").as_posix()
         return subprocess.run(
-            [_bash(), guion, f"data: {nombre}", nombre], cwd=tmp_path / clon, capture_output=True
+            [BASH, guion, f"data: {nombre}", nombre], cwd=tmp_path / clon, capture_output=True
         ).returncode
 
     git("checkout", "-B", "main", "origin/main", en=tmp_path / "a")
@@ -104,3 +96,51 @@ def test_subir_se_recoloca_si_alguien_subio_antes(tmp_path):
     assert subir("b", "dos.txt") == 0  # sin cambios, no hace nada
     asuntos = git("log", "--format=%s", "main", en=tmp_path / "remoto").split("\n")
     assert asuntos[:3] == ["data: dos.txt", "data: uno.txt", "inicio"]
+
+
+@pytest.mark.parametrize("caso", ["limpio", "a_medias", "sin_subir", "choque"])
+def test_la_tarea_se_pone_al_dia_sin_perder_nada(tmp_path, monkeypatch, caso):
+    def git(*a, en="copia"):
+        r = subprocess.run(
+            ["git", "-c", "user.name=x", "-c", "user.email=x@example.com", *a],
+            cwd=tmp_path / en, capture_output=True, text=True, encoding="utf-8",
+        )  # fmt: skip
+        assert r.returncode == 0, r.stderr
+        return r.stdout.strip()
+
+    def escribir(en, texto, subir=False, confirmar=True):
+        archivo = tmp_path / en / "datos" / "d.csv"
+        archivo.parent.mkdir(exist_ok=True)
+        archivo.write_text(texto)
+        if confirmar:
+            git("add", ".", en=en)
+            git("commit", "-m", texto, en=en)
+        if subir:
+            git("push", "origin", "HEAD:main", en=en)
+
+    git("init", "--bare", "-b", "main", "remoto", en=".")
+    git("clone", "remoto", "otro", en=".")
+    git("checkout", "-B", "main", en="otro")
+    escribir("otro", "inicio", subir=True)
+    git("clone", "remoto", "copia", en=".")
+    for clave, valor in (("user.name", "x"), ("user.email", "x@example.com")):
+        git("config", clave, valor)
+    if caso in ("limpio", "a_medias", "choque"):
+        escribir("otro", "nuevo", subir=True)
+    if caso != "limpio":
+        escribir("copia", "local", confirmar=caso != "a_medias")
+
+    globales = tarea["poner_al_dia"].__globals__
+    monkeypatch.setitem(globales, "RAIZ", tmp_path / "copia")
+    monkeypatch.setitem(globales, "REGISTRO", tmp_path / "registro.log")
+    tarea["poner_al_dia"]()
+
+    contenido = (tmp_path / "copia" / "datos" / "d.csv").read_text()
+    assert contenido == ("local" if caso == "sin_subir" else "nuevo")
+    assert git("rev-parse", "HEAD") == git("rev-parse", "main", en="remoto")
+    assert git("status", "--porcelain") == ""
+    if caso == "a_medias":
+        assert git("show", "stash@{0}:datos/d.csv") == "local"
+    if caso == "choque":
+        rescate = git("branch", "--list", "rescate-*", "--format=%(refname:short)")
+        assert git("show", f"{rescate}:datos/d.csv") == "local"
