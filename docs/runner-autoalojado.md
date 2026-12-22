@@ -1,22 +1,12 @@
-# Plan B: ejecutar la descarga en tu equipo
+# Alternativa: runner de GitHub en tu equipo
 
-**No está activado, pero ahora mismo hace falta:** el 22 de diciembre de 2026 las máquinas de GitHub no podían conectar con la API y una conexión doméstica sí ([detalle](diagnostico-api.md)). Para repetir la prueba en los dos sitios: `python -m gastracker diagnostico`.
+**No está activado.** La descarga diaria ya sale de un equipo propio con una [tarea programada](descarga-local.md). El runner queda como alternativa.
 
 > **Riesgo.** El repositorio es público. GitHub [desaconseja](https://docs.github.com/es/actions/reference/security/secure-use) los runners propios en repositorios públicos: alguien puede mandar una pull request con un workflow que ejecute código en tu equipo.
 
-## Alternativa más segura: tarea programada
+## Lo que se usa en su lugar
 
-Hace lo mismo sin abrir tu equipo a GitHub. En PowerShell, dentro de la carpeta del proyecto:
-
-```powershell
-$py = "$PWD\.venv\Scripts\python.exe"
-$accion = New-ScheduledTaskAction -Execute $py -Argument '-m gastracker actualizar --si-falta' -WorkingDirectory "$PWD"
-$hora = New-ScheduledTaskTrigger -Daily -At 8:30
-$opciones = New-ScheduledTaskSettingsSet -StartWhenAvailable -ExecutionTimeLimit (New-TimeSpan -Minutes 20)
-Register-ScheduledTask -TaskName 'GasTracker' -Action $accion -Trigger $hora -Settings $opciones
-```
-
-`-StartWhenAvailable` la lanza al encender si el equipo estaba apagado a esa hora. Después tienes que subir `datos/` tú. Para quitarla: `Unregister-ScheduledTask -TaskName 'GasTracker'`.
+Una [tarea programada](descarga-local.md): hace lo mismo sin abrir tu equipo a GitHub.
 
 ## Si aun así quieres el runner
 

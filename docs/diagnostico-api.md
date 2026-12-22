@@ -11,7 +11,7 @@ El tracker lleva parado desde el 3 de diciembre porque **el servicio cambió de 
 | Antigua, parada | `https://sedeaplicaciones.minetur.gob.es/ServiciosRESTCarburantes/PreciosCarburantes` |
 | Nueva | `https://energia.serviciosmin.gob.es/ServiciosRESTCarburantes/PreciosCarburantes` |
 
-**Pero la dirección nueva no acepta conexiones desde GitHub.** Se comprobó al subir la rama (problema 3). Con las máquinas de GitHub, la descarga diaria sigue sin funcionar.
+**Pero la dirección nueva no acepta conexiones desde GitHub.** Se comprobó al subir la rama (problema 3). Por eso la descarga diaria sale de un [equipo propio](descarga-local.md).
 
 Hay además un problema anterior y más leve: cortes de conexión sueltos.
 
@@ -79,15 +79,15 @@ El nombre se resuelve y el servidor está en marcha, pero la conexión no llega 
 | Seguridad | Máquina limpia en cada ejecución | Riesgo alto en un repositorio público | — | — |
 | Depende de tu equipo | No | Sí | No | No |
 
-Lo implementado usa **las máquinas de GitHub con la dirección nueva**. Mientras dure el filtro no basta: la descarga tiene que salir de un equipo que sí conecte ([tarea programada o runner](runner-autoalojado.md)) o hay que conseguir que el Ministerio lo permita ([solicitud](solicitud-ministerio.md)). No se usan proxies ni cambios de IP para saltárselo.
+Elegido: **descargar en un equipo propio con una [tarea programada](descarga-local.md)** y dejar a GitHub la web, las alertas y la comprobación de cada tarde. Frente al runner propio, no permite que GitHub ejecute código en ese equipo. No se usan proxies ni cambios de IP para saltarse el filtro.
 
-Esto vale en cualquiera de los casos:
+En cualquiera de los casos:
 
 1. **Reintentos moderados.** Cuatro intentos, con 20, 40 y 80 segundos de espera, y solo si el fallo es pasajero. Se respeta `Retry-After`. Un 403 no se reintenta y una respuesta cortada, solo una vez.
-2. **Segunda pasada a las 13:47 UTC**, que solo vuelve a pedir el día si falta, y reintenta los huecos de la última semana.
+2. **Segunda pasada a las 13:30**, que solo vuelve a pedir el día si falta, y reintenta los huecos de la última semana.
 3. **Histórico oficial.** La misma API da los precios de cualquier día pasado (`EstacionesTerrestresHist`). Si un día falla, al siguiente se pide ese día. Un corte suelto deja de ser una pérdida de datos.
 
-Ninguno de los dos planes está activado todavía.
+Sin activar quedan el [runner propio](runner-autoalojado.md) y la [solicitud al Ministerio](solicitud-ministerio.md).
 
 ## Condiciones de uso
 
