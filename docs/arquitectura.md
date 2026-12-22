@@ -45,16 +45,16 @@ flowchart LR
 
 **Librerías y tipografías dentro del repositorio.** Sin CDN: nada externo puede cambiar el código que se ejecuta en la web.
 
-**Los precios raros se marcan, no se corrigen.** Fuera de rango: se descarta y se anota. Lejos de la mediana o con un salto brusco: se guarda con `calidad = revisar` y no entra en la web, las alertas ni el ranking. Si el salto se repite en el siguiente dato, se da por bueno: una bajada real queda en revisión solo el primer día y la alerta llega con un día de retraso.
+**Los precios raros se marcan, no se corrigen.** Fuera de rango: se descarta y se anota. Lejos de la mediana o con un salto brusco: se guarda con `calidad = revisar` y no entra en las listas, las medias, las alertas ni el ranking; en el mapa sale con aviso. Si el salto se repite en el siguiente dato, se da por bueno: una bajada real queda en revisión solo el primer día y la alerta llega con un día de retraso.
 
 ## Persistencia y riesgos
 
 Las máquinas de GitHub se borran al acabar. Lo que no se suba al repositorio en esa ejecución se pierde. Por eso:
 
-- los datos se suben antes de enviar alertas o hacer nada más;
+- los datos de hoy se suben antes de enviar alertas o recuperar huecos;
 - `concurrency` impide dos ejecuciones a la vez y un archivo de bloqueo hace lo mismo en local;
 - cada archivo se escribe aparte y se renombra, así que no queda a medias;
 - si la subida choca con otro cambio, se recoloca encima y se reintenta. Nunca se fuerza;
 - la copia semanal (artefacto, 90 días) lleva la huella de cada archivo.
 
-Recuperar datos: `git checkout <commit> -- datos`, `python -m gastracker restaurar copia-datos.zip`, o volver a pedir los días al histórico oficial con `recuperar`.
+Recuperar datos: `git checkout <commit> -- datos`, `python -m gastracker restaurar copia-datos.zip` (con `--sobrescribir` también vuelven atrás las medias y las incidencias; antes guarda una copia en `salida/`) o volver a pedir los días al histórico oficial con `recuperar`.

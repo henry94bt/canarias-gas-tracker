@@ -1,6 +1,7 @@
 name: Actualizar precios
 
-# La segunda pasada solo pide datos si la primera no los consiguió (--si-falta).
+# La segunda pasada solo pide los precios de hoy si la primera no los consiguió (--si-falta).
+# Las dos intentan recuperar los huecos de la última semana, si los hay.
 on:
   schedule:
     - cron: '17 7 * * *'
@@ -35,14 +36,25 @@ jobs:
       - run: python -m pip install --quiet -r requirements.txt
 
       - name: Descargar, validar y guardar
-        run: python -m gastracker actualizar --si-falta
+        run: python -m gastracker actualizar --si-falta --sin-recuperar
 
-      - name: Comprobar el histórico
-        run: python -m gastracker verificar
+      # Solo lo de hoy: un archivo antiguo dañado no debe impedir que se suba el nuevo.
+      - name: Comprobar el día
+        run: python -m gastracker verificar --ultimo
 
       - name: Subir los datos
         run: |
           bash herramientas/subir.sh "data: precios del $(TZ=Atlantic/Canary date +%F)" datos
+
+      # Con lo de hoy ya subido, los huecos. Si el histórico oficial falla, no estropea nada.
+      - name: Recuperar huecos recientes
+        continue-on-error: true
+        timeout-minutes: 10
+        run: python -m gastracker recuperar
+
+      - name: Subir lo recuperado
+        run: |
+          bash herramientas/subir.sh "data: huecos recuperados del histórico oficial" datos
 
       # Va después de subir: si el envío falla, los datos ya están a salvo.
       - name: Avisar de bajadas
@@ -59,8 +71,11 @@ jobs:
             bash herramientas/subir.sh "data: estado de las alertas" datos/estado
           fi
 
+      - name: Comprobar el histórico completo
+        run: python -m gastracker verificar
+
       - name: Avisar del fallo
-        if: failure()
+        if: failure() || cancelled()
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}

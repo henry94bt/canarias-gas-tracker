@@ -66,8 +66,8 @@ Encaja con un cortafuegos que rechaza ciertas IP compartidas de centros de datos
 
 Elegido: **máquinas de GitHub con la dirección nueva**, más:
 
-1. **Reintentos moderados.** Cuatro intentos, con 20, 40 y 80 segundos de espera, y solo si el fallo es pasajero. Se respeta `Retry-After`. Un 403 no se reintenta.
-2. **Segunda pasada a las 13:47 UTC**, que no pide nada si el día ya está guardado.
+1. **Reintentos moderados.** Cuatro intentos, con 20, 40 y 80 segundos de espera, y solo si el fallo es pasajero. Se respeta `Retry-After`. Un 403 no se reintenta y una respuesta cortada, solo una vez.
+2. **Segunda pasada a las 13:47 UTC**, que solo vuelve a pedir el día si falta, y reintenta los huecos de la última semana.
 3. **Histórico oficial.** La misma API da los precios de cualquier día pasado (`EstacionesTerrestresHist`). Si un día falla, al siguiente se pide ese día. Un corte suelto deja de ser una pérdida de datos.
 
 Planes de contingencia, preparados y sin activar: [runner propio](runner-autoalojado.md) y [solicitud al Ministerio](solicitud-ministerio.md).
