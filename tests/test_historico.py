@@ -1,11 +1,15 @@
+import os
+import time
 import zipfile
 from datetime import timedelta
 
+import pandas as pd
+import pyarrow.parquet as pq
 import pytest
 
 from gastracker import analisis, proceso, web_datos
-from gastracker.almacen import Almacen, bloqueo
-from gastracker.errores import EjecucionEnCurso, ErrorAPI, ErrorDatos
+from gastracker.almacen import Almacen, bloqueo, renovar_bloqueo
+from gastracker.errores import EjecucionEnCurso, ErrorAPI, ErrorDatos, ErrorSinServicio
 
 from .conftest import HOY, dias_atras, estacion, respuesta
 
@@ -85,6 +89,26 @@ def test_recupera_solo_los_huecos_que_existen_en_la_fuente(cfg):
     assert set(Almacen(cfg).leer(desde=dias_atras(3))["origen"]) == {"historico_oficial"}
 
 
+def test_con_el_servicio_caido_no_insiste_dia_a_dia(cfg):
+    class Caida(API):
+        def historico(self, dia, solo_canarias=True):
+            self.pedidos.append(dia)
+            raise ErrorSinServicio("caída")
+
+    meter(cfg, "1,400", dias_atras(6))
+    api = Caida()
+    assert proceso.recuperar_recientes(cfg, api) == []
+    assert len(api.pedidos) == 1
+
+
+def test_un_corte_a_medias_deja_el_dia_como_hueco(cfg, monkeypatch):
+    """Las medias van antes que el archivo del día: si se corta, mañana se repite entero."""
+    monkeypatch.setattr(Almacen, "guardar", lambda *a: (_ for _ in ()).throw(KeyboardInterrupt))
+    with pytest.raises(KeyboardInterrupt):
+        meter(cfg, "1,400", dias_atras(1))
+    assert proceso.huecos(cfg, dias_atras(1), dias_atras(1)) == [dias_atras(1)]
+
+
 def test_recuperar_no_pisa_lo_que_ya_hay(cfg):
     meter(cfg, "1,234", dias_atras(1))
     proceso.recuperar(cfg, API(dias_atras(1)), [dias_atras(1)], solo_canarias=True)
@@ -151,6 +175,53 @@ def test_reclasificar_corrige_un_historico_rellenado_a_saltos(cfg):
     assert a.reclasificar() == 0
 
 
+def test_la_carpeta_se_lee_de_una_vez_con_dias_de_los_dos_origenes(cfg):
+    """El ejemplo del README. Un día recuperado no trae `fuente_actualizada`."""
+    proceso.incorporar(cfg, respuesta([estacion()], dias_atras(1), "historico_oficial"))
+    meter(cfg, "1,400", HOY)
+    df = pd.read_parquet(cfg.historico / str(HOY.year))
+    assert set(df["origen"]) == {"actual", "historico_oficial"}
+    assert pq.read_schema(Almacen(cfg).ruta(HOY)).equals(
+        pq.read_schema(Almacen(cfg).ruta(dias_atras(1))), check_metadata=False
+    )
+
+
+def test_un_archivo_antiguo_roto_no_impide_guardar_el_dia(cfg):
+    meter(cfg, "1,400", dias_atras(1))
+    Almacen(cfg).ruta(dias_atras(1)).write_bytes(b"roto")
+    meter(cfg, "1,390", HOY)
+    a = Almacen(cfg)
+    assert a.verificar(solo_ultimo=True) == [] and len(a.verificar()) == 1
+    with pytest.raises(ErrorDatos, match="No se puede leer"):
+        a.leer()
+
+
+def test_un_archivo_ajeno_no_rompe_el_historico(cfg):
+    meter(cfg, "1,400", HOY)
+    a = Almacen(cfg)
+    a.ruta(HOY).with_name("2026-12-22 (1).parquet").write_bytes(b"copia del explorador")
+    assert a.dias() == [HOY]
+    assert len(a.verificar()) == 1
+
+
+def test_la_media_general_solo_cuenta_venta_al_publico(cfg):
+    lote = [estacion("1", **{G95: "1,400"}), estacion("2", **{G95: "1,200", "Tipo Venta": "R"})]
+    proceso.incorporar(cfg, respuesta(lote))
+    assert list(analisis.serie(Almacen(cfg), "g95")["precio"]) == [1.4]
+
+
+def test_bloqueo_renovado_no_caduca_y_no_se_borra_el_ajeno(cfg):
+    ruta = cfg.raiz / "datos" / ".bloqueo"
+    viejo = time.time() - 7300
+    with bloqueo(cfg):
+        os.utime(ruta, (viejo, viejo))
+        renovar_bloqueo(cfg)
+        with pytest.raises(EjecucionEnCurso), bloqueo(cfg):
+            pass
+        ruta.write_text("de otro proceso")
+    assert ruta.exists()
+
+
 def test_bloqueo_impide_dos_ejecuciones(cfg):
     with bloqueo(cfg), pytest.raises(EjecucionEnCurso), bloqueo(cfg):
         pass
@@ -181,6 +252,18 @@ def test_copia_danada_no_toca_el_disco(cfg, tmp_path):
     with pytest.raises(ErrorDatos, match="dañada"):
         a.restaurar(mala, sobrescribir=True)
     assert a.verificar() == []
+
+
+@pytest.mark.parametrize("contenido", [None, {"otro.txt": "x"}, {"MANIFIESTO.json": '{"a": "x"}'}])
+def test_lo_que_no_es_una_copia_da_un_error_claro(cfg, tmp_path, contenido):
+    ruta = tmp_path / "x.zip"
+    ruta.write_bytes(b"no soy un zip")
+    if contenido:
+        with zipfile.ZipFile(ruta, "w") as z:
+            for n, t in contenido.items():
+                z.writestr(n, t)
+    with pytest.raises(ErrorDatos, match="No es una copia válida"):
+        Almacen(cfg).restaurar(ruta)
 
 
 def test_copia_con_ruta_maliciosa(cfg, tmp_path):

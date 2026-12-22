@@ -6,7 +6,7 @@ import argparse
 import json
 import os
 import sys
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 from . import alertas, analisis, diagnostico, proceso, ranking, registro, web_datos
@@ -32,7 +32,15 @@ def _actualizar(cfg: Config, a: argparse.Namespace) -> None:
 
 def _recuperar(cfg: Config, a: argparse.Namespace) -> None:
     hasta = a.hasta or proceso.hoy_en_canarias() - timedelta(days=1)
+    if a.desde is None and (a.hasta or a.peninsula or a.cada != 1):
+        raise ErrorConfiguracion("--hasta, --cada y --peninsula necesitan --desde")
     with bloqueo(cfg):
+        if a.desde is None:
+            logrados = proceso.recuperar_recientes(cfg, ClienteAPI(cfg))
+            if logrados:
+                web_datos.generar(cfg)
+            print(f"Huecos recientes recuperados: {len(logrados)}")
+            return
         if a.peninsula:
             total = (hasta - a.desde).days + 1
             dias = [a.desde + timedelta(days=i) for i in range(0, total, a.cada)]
@@ -63,8 +71,11 @@ def _avisar_fallo(cfg: Config, a: argparse.Namespace) -> None:
 
 
 def _ranking(cfg: Config, a: argparse.Namespace) -> None:
+    modo = a.modo or ("general" if a.isla else "islas")
+    if modo == "islas" and a.isla:
+        raise ErrorConfiguracion("--isla solo vale con --modo general")
     for combustible in a.combustible or ["g95", "diesel"]:
-        print(ranking.generar(cfg, a.destino, combustible, a.modo, a.isla, a.dia))
+        print(ranking.generar(cfg, a.destino, combustible, modo, a.isla, a.dia))
 
 
 def _estaciones(cfg: Config, a: argparse.Namespace) -> None:
@@ -84,11 +95,13 @@ def _consulta(cfg: Config, a: argparse.Namespace) -> None:
 
 def _verificar(cfg: Config, a: argparse.Namespace) -> None:
     almacen = Almacen(cfg)
-    problemas = almacen.verificar()
+    problemas = almacen.verificar(solo_ultimo=a.ultimo)
     if problemas:
         raise ErrorDatos("; ".join(problemas))
     dias = almacen.dias()
-    if dias:
+    if a.ultimo:
+        print(f"Último día correcto: {dias[-1] if dias else 'ninguno'}")
+    elif dias:
         faltan = proceso.huecos(cfg, dias[0], dias[-1])
         print(f"{len(dias)} días correctos, del {dias[0]} al {dias[-1]}")
         print(f"Días sin datos: {', '.join(map(str, faltan)) or 'ninguno'}")
@@ -96,7 +109,7 @@ def _verificar(cfg: Config, a: argparse.Namespace) -> None:
 
 def _reclasificar(cfg: Config, a: argparse.Namespace) -> None:
     with bloqueo(cfg):
-        print(f"Filas que cambian de calidad: {Almacen(cfg).reclasificar()}")
+        print(f"Filas que cambian de calidad: {proceso.reclasificar(cfg)}")
         web_datos.generar(cfg)
 
 
@@ -106,6 +119,10 @@ def _copia(cfg: Config, a: argparse.Namespace) -> None:
 
 def _restaurar(cfg: Config, a: argparse.Namespace) -> None:
     with bloqueo(cfg):
+        if a.sobrescribir:
+            marca = datetime.now().strftime("%Y%m%d-%H%M%S")
+            previa = Almacen(cfg).copiar(cfg.raiz / "salida" / f"antes-de-restaurar-{marca}.zip")
+            print(f"Copia de lo que había: {previa}")
         hechos, omitidos = Almacen(cfg).restaurar(a.copia, sobrescribir=a.sobrescribir)
     print(f"Restaurados {hechos}; ya existían y no se tocaron {omitidos}")
 
@@ -115,6 +132,13 @@ def _diagnostico(cfg: Config, a: argparse.Namespace) -> None:
     print(json.dumps(informe, ensure_ascii=False, indent=2))
     if informe["resultado"] != "ok":
         raise ErrorAPI(f"La API no está accesible: {informe['resultado']}")
+
+
+def _positivo(texto: str) -> int:
+    n = int(texto)
+    if n < 1:
+        raise argparse.ArgumentTypeError("tiene que ser 1 o más")
+    return n
 
 
 def _opciones() -> argparse.ArgumentParser:
@@ -131,9 +155,9 @@ def _opciones() -> argparse.ArgumentParser:
     s.add_argument("--sin-recuperar", action="store_true", help="no busca los huecos recientes")
 
     s = orden("recuperar", _recuperar, "Pide días pasados al histórico oficial")
-    s.add_argument("--desde", type=date.fromisoformat, required=True)
+    s.add_argument("--desde", type=date.fromisoformat, help="sin ella, los de la última semana")
     s.add_argument("--hasta", type=date.fromisoformat)
-    s.add_argument("--cada", type=int, default=1, help="un día de cada N")
+    s.add_argument("--cada", type=_positivo, default=1, help="un día de cada N")
     s.add_argument("--peninsula", action="store_true", help="toda España, para la comparativa")
 
     orden("web", lambda cfg, a: web_datos.generar(cfg), "Rehace los datos de la web sin descargar")
@@ -150,7 +174,7 @@ def _opciones() -> argparse.ArgumentParser:
     s = orden("ranking", _ranking, "Genera la imagen para redes (no publica nada)")
     s.add_argument("--destino", type=Path, default=RAIZ / "salida")
     s.add_argument("--combustible", action="append", choices=list(NOMBRES))
-    s.add_argument("--modo", choices=["islas", "general"], default="islas")
+    s.add_argument("--modo", choices=["islas", "general"], help="por defecto, islas")
     s.add_argument("--isla", choices=ISLAS)
     s.add_argument("--dia", type=date.fromisoformat)
 
@@ -163,13 +187,18 @@ def _opciones() -> argparse.ArgumentParser:
     s = orden("diagnostico", _diagnostico, "Prueba el acceso a la API con una petición mínima")
     s.add_argument("--base", help="otra dirección base, para comparar")
 
-    orden("verificar", _verificar, "Relee el histórico y lista los días que faltan")
+    s = orden("verificar", _verificar, "Relee el histórico y lista los días que faltan")
+    s.add_argument("--ultimo", action="store_true", help="comprueba solo el último día")
     orden("reclasificar", _reclasificar, "Reaplica las reglas de anomalía a todo el histórico")
     s = orden("copia", _copia, "Copia de seguridad de datos/ con huellas SHA-256")
     s.add_argument("destino", type=Path)
     s = orden("restaurar", _restaurar, "Repone archivos desde una copia")
     s.add_argument("copia", type=Path)
-    s.add_argument("--sobrescribir", action="store_true")
+    s.add_argument(
+        "--sobrescribir",
+        action="store_true",
+        help="pisa lo que haya, también medias e incidencias posteriores a la copia",
+    )
     return p
 
 

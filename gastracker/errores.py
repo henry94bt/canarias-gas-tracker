@@ -9,8 +9,16 @@ class ErrorAPI(ErrorGasTracker):
     """La API no respondió o respondió con un error."""
 
 
+class ErrorSinServicio(ErrorAPI):
+    """Se agotaron los reintentos: la API está caída o no se llega a ella."""
+
+
 class ErrorEsquema(ErrorAPI):
     """La respuesta llegó, pero no tiene la forma esperada o viene incompleta."""
+
+
+class ErrorRespuestaCortada(ErrorEsquema):
+    """No es JSON o faltan estaciones. Puede ser pasajero: merece un segundo intento."""
 
 
 class ErrorDatos(ErrorGasTracker):

@@ -55,9 +55,11 @@ def serie(almacen: Almacen, combustible: str, estacion: str | None = None) -> pd
     df = almacen.leer(
         combustible=combustible,
         estacion=estacion,
-        columnas=["fecha", "id_estacion", "combustible", "precio", "calidad"],
+        columnas=["fecha", "id_estacion", "combustible", "precio", "calidad", "tipo_venta"],
     )
     df = df[df["calidad"] == "ok"]
+    if estacion is None:
+        df = df[df["tipo_venta"] == "P"]
     return df.groupby("fecha", as_index=False).agg(
         precio=("precio", "mean"), estaciones=("id_estacion", "nunique")
     )

@@ -11,6 +11,7 @@ import hashlib
 import json
 import os
 import time
+import uuid
 import zipfile
 from contextlib import contextmanager
 from datetime import date, timedelta
@@ -18,13 +19,19 @@ from io import StringIO
 from pathlib import Path, PurePosixPath
 
 import pandas as pd
+import pyarrow as pa
 
+from . import registro
 from .config import Config
 from .errores import EjecucionEnCurso, ErrorDatos
 from .validacion import CLAVE, COLUMNAS, REGLAS_ANOMALIA, Previos, marcar_anomalias
 
 CAMPOS_INCIDENCIA = ["fecha", "regla", "id_estacion", "combustible", "detalle"]
 _BLOQUEO_CADUCA = 2 * 3600
+# Tipos fijos: sin esto, una columna vacía ese día se guardaría como «null» y no se podrían leer
+# juntos los archivos de distintos días.
+_DECIMALES = {"precio", "latitud", "longitud"}
+ESQUEMA = pa.schema([(c, pa.float64() if c in _DECIMALES else pa.string()) for c in COLUMNAS])
 
 
 def escribir_atomico(destino: Path, contenido: bytes) -> None:
@@ -49,12 +56,22 @@ def bloqueo(cfg: Config):
         descriptor = os.open(ruta, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
     except FileExistsError as e:
         raise EjecucionEnCurso(f"Hay otra ejecución en marcha ({ruta})") from e
+    firma = uuid.uuid4().hex.encode()
     try:
-        os.write(descriptor, str(os.getpid()).encode())
+        os.write(descriptor, firma)
         os.close(descriptor)
         yield
     finally:
-        ruta.unlink(missing_ok=True)
+        # Solo se borra el propio: si caducó y entró otro proceso, ese bloqueo es suyo.
+        if ruta.exists() and ruta.read_bytes() == firma:
+            ruta.unlink(missing_ok=True)
+
+
+def renovar_bloqueo(cfg: Config) -> None:
+    """Señal de vida en procesos largos, para que nadie dé el bloqueo por abandonado."""
+    ruta = cfg.raiz / "datos" / ".bloqueo"
+    if ruta.exists():
+        os.utime(ruta)
 
 
 class Almacen:
@@ -66,14 +83,14 @@ class Almacen:
         return self.dir / str(dia.year) / f"{dia.isoformat()}.parquet"
 
     def dias(self) -> list[date]:
-        return sorted(date.fromisoformat(p.stem) for p in self.dir.glob("*/*.parquet"))
+        return sorted(d for p in self.dir.glob("*/*.parquet") if (d := _dia_de(p)))
 
     def guardar(self, df: pd.DataFrame, dia: date) -> Path:
         self._comprobar(df, dia)
         ruta = self.ruta(dia)
         ruta.parent.mkdir(parents=True, exist_ok=True)
         temporal = ruta.with_name(ruta.name + ".tmp")
-        df[COLUMNAS].to_parquet(temporal, index=False, compression="zstd")
+        df[COLUMNAS].to_parquet(temporal, index=False, compression="zstd", schema=ESQUEMA)
         if len(pd.read_parquet(temporal)) != len(df):
             temporal.unlink()
             raise ErrorDatos(f"El archivo de {dia} no se escribió completo")
@@ -98,18 +115,27 @@ class Almacen:
         estacion: str | None = None,
         combustible: str | None = None,
         columnas: list[str] | None = None,
+        tolerante: bool = False,
     ) -> pd.DataFrame:
+        """Filas del histórico. Con `tolerante`, un archivo ilegible se salta y se anota."""
         filtros = []
         if estacion:
             filtros.append(("id_estacion", "==", estacion))
         if combustible:
             filtros.append(("combustible", "==", combustible))
-        partes = [
-            pd.read_parquet(self.ruta(d), columns=columnas, filters=filtros or None)
-            for d in self.dias()
-            if (desde is None or d >= desde) and (hasta is None or d <= hasta)
-        ]
-        partes = [p for p in partes if not p.empty]
+        partes = []
+        for d in self.dias():
+            if (desde and d < desde) or (hasta and d > hasta):
+                continue
+            try:
+                parte = pd.read_parquet(self.ruta(d), columns=columnas, filters=filtros or None)
+            except (OSError, ValueError) as e:  # los errores de pyarrow heredan de estos
+                if not tolerante:
+                    raise ErrorDatos(f"No se puede leer el histórico del {d}: {e}") from e
+                registro.aviso("dia_ilegible", dia=d, motivo=str(e)[:200])
+                continue
+            if not parte.empty:
+                partes.append(parte)
         if not partes:
             return pd.DataFrame(columns=columnas or COLUMNAS)
         return pd.concat(partes, ignore_index=True)
@@ -120,6 +146,7 @@ class Almacen:
             desde=antes_de - timedelta(days=dias),
             hasta=antes_de - timedelta(days=1),
             columnas=["fecha", "id_estacion", "combustible", "precio", "calidad"],
+            tolerante=True,
         )
         df = df[df["calidad"] == "ok"].sort_values("fecha")
         return df.drop_duplicates(["id_estacion", "combustible"], keep="last")
@@ -130,6 +157,7 @@ class Almacen:
             desde=antes_de - timedelta(days=dias),
             hasta=antes_de - timedelta(days=1),
             columnas=["fecha", "id_estacion", "combustible", "precio", "calidad"],
+            tolerante=True,
         ).sort_values("fecha")
         clave = ["id_estacion", "combustible"]
         observado = df.drop_duplicates(clave, keep="last").set_index(clave)["precio"]
@@ -190,10 +218,13 @@ class Almacen:
 
     # --- integridad y copias -------------------------------------------------------------------
 
-    def verificar(self) -> list[str]:
-        """Relee todo el histórico y devuelve los problemas encontrados."""
+    def verificar(self, solo_ultimo: bool = False) -> list[str]:
+        """Relee el histórico, o solo su último día, y devuelve los problemas encontrados."""
         problemas = []
-        for dia in self.dias():
+        if not solo_ultimo:
+            ajenos = [p.name for p in self.dir.glob("*/*.parquet") if not _dia_de(p)]
+            problemas += [f"Archivo que no es de ningún día: {n}" for n in sorted(ajenos)]
+        for dia in self.dias()[-1:] if solo_ultimo else self.dias():
             try:
                 self._comprobar(pd.read_parquet(self.ruta(dia))[COLUMNAS], dia)
             except Exception as e:  # noqa: BLE001 - cualquier fallo de lectura es un problema
@@ -221,19 +252,22 @@ class Almacen:
     def restaurar(self, copia: Path, sobrescribir: bool = False) -> tuple[int, int]:
         """Recupera archivos de una copia. Por defecto solo repone los que faltan.
 
+        Con `sobrescribir`, medias, incidencias y estado vuelven a como estaban en la copia.
         Devuelve (restaurados, omitidos). Comprueba todas las huellas antes de tocar el disco.
         """
         base = (self.cfg.raiz / "datos").resolve()
-        with zipfile.ZipFile(copia) as z:
-            huellas = json.loads(z.read("MANIFIESTO.json"))
-            contenidos = {}
-            for nombre, huella in huellas.items():
-                partes = PurePosixPath(nombre)
-                if partes.is_absolute() or ".." in partes.parts or ":" in nombre:
-                    raise ErrorDatos(f"Ruta no permitida en la copia: {nombre}")
-                contenidos[nombre] = z.read(nombre)
-                if hashlib.sha256(contenidos[nombre]).hexdigest() != huella:
-                    raise ErrorDatos(f"La copia está dañada: {nombre}")
+        contenidos = {}
+        try:
+            with zipfile.ZipFile(copia) as z:
+                for nombre, huella in json.loads(z.read("MANIFIESTO.json")).items():
+                    partes = PurePosixPath(nombre)
+                    if partes.is_absolute() or ".." in partes.parts or set(nombre) & set(":\\"):
+                        raise ErrorDatos(f"Ruta no permitida en la copia: {nombre}")
+                    contenidos[nombre] = z.read(nombre)
+                    if hashlib.sha256(contenidos[nombre]).hexdigest() != huella:
+                        raise ErrorDatos(f"La copia está dañada: {nombre}")
+        except (OSError, zipfile.BadZipFile, KeyError, ValueError, AttributeError) as e:
+            raise ErrorDatos(f"No es una copia válida: {e}") from e
         restaurados = omitidos = 0
         for nombre, contenido in contenidos.items():
             destino = base / nombre
@@ -243,6 +277,13 @@ class Almacen:
             escribir_atomico(destino, contenido)
             restaurados += 1
         return restaurados, omitidos
+
+
+def _dia_de(ruta: Path) -> date | None:
+    try:
+        return date.fromisoformat(ruta.stem)
+    except ValueError:
+        return None
 
 
 def a_csv(filas: list[dict], campos: list[str]) -> bytes:

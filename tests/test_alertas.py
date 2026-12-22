@@ -75,7 +75,7 @@ def test_no_repite_avisos(cfg):
     assert len(s.enviados) == 1
 
 
-def test_no_avisa_con_datos_dudosos_antiguos_o_recuperados(cfg):
+def test_no_avisa_con_datos_dudosos(cfg):
     historia(cfg, "1,429", "0,900")  # caída del 37 %: queda en «revisar»
     assert alertas.avisar(cfg, telegram()[0]) == 0
 

@@ -99,11 +99,8 @@ def test_no_insiste_si_la_api_dice_que_no(cfg, codigo):
 @pytest.mark.parametrize(
     "malo",
     [
-        b"<html>Service</html>",
-        b"",
         b"[]",
         {},
-        cuerpo(estaciones=[]),
         cuerpo(resultado="Error"),
         cuerpo(estaciones=[{"IDEESS": "1"}]),
         cuerpo(fecha="ayer"),
@@ -117,9 +114,19 @@ def test_respuestas_vacias_o_con_otra_estructura(cfg, malo):
     assert len(sesion.urls) == 1
 
 
+@pytest.mark.parametrize("cortada", [b"<html>Service</html>", b"", cuerpo(estaciones=[])])
+def test_una_respuesta_cortada_merece_otro_intento_y_solo_uno(cfg, cortada):
+    api, sesion, esperas = cliente(cfg, http(cuerpo=cortada), http(cuerpo=cuerpo()))
+    assert api.actual().estaciones and len(esperas) == 1
+    api, sesion, _ = cliente(cfg, *[http(cuerpo=cortada)] * 3)
+    with pytest.raises(ErrorEsquema):
+        api.actual()
+    assert len(sesion.urls) == 2
+
+
 def test_respuesta_parcial(cfg):
     cfg.api["minimo_nacional"] = 8000
-    api, *_ = cliente(cfg, http(cuerpo=cuerpo()))
+    api, *_ = cliente(cfg, *[http(cuerpo=cuerpo())] * 2)
     with pytest.raises(ErrorEsquema, match="parcial"):
         api.actual()
 

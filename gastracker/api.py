@@ -17,7 +17,7 @@ import requests
 
 from . import registro
 from .config import CANARIAS, MADRID, Config
-from .errores import ErrorAPI, ErrorEsquema
+from .errores import ErrorAPI, ErrorEsquema, ErrorRespuestaCortada, ErrorSinServicio
 
 CCAA_CANARIAS = "05"
 CAMPOS = {
@@ -77,6 +77,8 @@ class ClienteAPI:
         self._primera = False
 
         intentos = self._cfg["intentos"]
+        cortadas = 0
+        motivo = "respuesta incompleta"
         for intento in range(1, intentos + 1):
             inicio = time.monotonic()
             espera_pedida = None
@@ -86,7 +88,15 @@ class ClienteAPI:
                     timeout=(self._cfg["timeout_conexion"], self._cfg["timeout_lectura"]),
                 )
                 if r.status_code == 200:
-                    datos = _validar(r.content, minimo)
+                    try:
+                        datos = _validar(r.content, minimo)
+                    except ErrorRespuestaCortada as e:
+                        if cortadas:
+                            raise
+                        cortadas += 1
+                        registro.aviso("api_respuesta_cortada", ruta=ruta, motivo=str(e))
+                        self._dormir(self._espera(1, None))
+                        continue
                     registro.info(
                         "api_ok", ruta=ruta, intento=intento, bytes=len(r.content),
                         segundos=round(time.monotonic() - inicio, 2),
@@ -111,7 +121,9 @@ class ClienteAPI:
             )  # fmt: skip
             if intento < intentos:
                 self._dormir(self._espera(intento, espera_pedida))
-        raise ErrorAPI(f"Sin respuesta válida de {ruta} tras {intentos} intentos ({motivo[:200]})")
+        raise ErrorSinServicio(
+            f"Sin respuesta válida de {ruta} tras {intentos} intentos ({motivo[:200]})"
+        )
 
     def _espera(self, intento: int, pedida: str | None) -> float:
         maximo = self._cfg["espera_maxima"]
@@ -136,14 +148,16 @@ def _validar(contenido: bytes, minimo: int) -> dict:
     try:
         datos = json.loads(contenido.decode("utf-8-sig"))
     except ValueError as e:
-        raise ErrorEsquema("La respuesta no es JSON válido") from e
+        raise ErrorRespuestaCortada("La respuesta no es JSON válido") from e
     if not isinstance(datos, dict) or not isinstance(datos.get("ListaEESSPrecio"), list):
         raise ErrorEsquema("Falta ListaEESSPrecio en la respuesta")
     if datos.get("ResultadoConsulta") != "OK":
         raise ErrorEsquema(f"La API respondió: {datos.get('ResultadoConsulta')!r}")
     estaciones = datos["ListaEESSPrecio"]
     if len(estaciones) < minimo:
-        raise ErrorEsquema(f"Respuesta parcial: {len(estaciones)} estaciones, mínimo {minimo}")
+        raise ErrorRespuestaCortada(
+            f"Respuesta parcial: {len(estaciones)} estaciones, mínimo {minimo}"
+        )
     faltan = CAMPOS - set(estaciones[0])
     if faltan:
         raise ErrorEsquema(f"Cambió el esquema de la API; faltan: {', '.join(sorted(faltan))}")

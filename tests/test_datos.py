@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from gastracker import territorial
+from gastracker import proceso, territorial
 from gastracker.islas import ISLAS, isla_de, municipio_natural
 from gastracker.validacion import a_numero, marca_de, normalizar
 
@@ -146,14 +146,16 @@ def test_territorios(cfg, monkeypatch):
     lote = [
         estacion("1", **{G95: "1,300"}),
         estacion("2", **{G95: "1,500"}),
-        estacion("3", IDCCAA="13", **{G95: "1,600"}),
-        estacion("4", IDCCAA="04", **{G95: "9,999"}),  # Baleares no es península
-        estacion("5", IDCCAA="13", **{G95: "1,000", "Tipo Venta": "R"}),  # venta restringida
-        estacion("6", IDCCAA="13", **{G95: "99,9"}),  # absurdo
+        estacion("3", IDCCAA="13", IDProvincia="28", **{G95: "1,600"}),
+        estacion("4", IDCCAA="04", IDProvincia="07", **{G95: "9,999"}),  # Baleares no es península
+        estacion(
+            "5", IDCCAA="13", IDProvincia="28", **{G95: "1,000", "Tipo Venta": "R"}
+        ),  # venta restringida
+        estacion("6", IDCCAA="13", IDProvincia="28", **{G95: "99,9"}),  # absurdo
     ]
-    r = respuesta(lote)
-    territorial.guardar(cfg, r.fecha, territorial.agregar(r, cfg))
-    territorial.guardar(cfg, r.fecha, territorial.agregar(r, cfg))  # idempotente
+    lote.append(estacion("7", **{G95: "1,000", "Tipo Venta": "R"}))
+    proceso.incorporar(cfg, respuesta(lote))
+    proceso.incorporar(cfg, respuesta(lote), sustituir=True)  # idempotente
     (c,) = territorial.comparar(territorial.leer(cfg), "g95")
     assert (c["canarias"], c["peninsula"]) == (1.4, 1.6)
     assert c["diferencia"] == -0.2 and c["porcentaje"] == -12.5

@@ -71,7 +71,7 @@ def comparativa(cfg: Config, almacen: Almacen) -> dict:
                 serie[f["territorio"]].append(
                     [f["fecha"], round(float(f["media"]), 4), int(f["estaciones"])]
                 )
-        if serie["canarias"] and serie["peninsula"]:
+        if {x[0] for x in serie["canarias"]} & {x[0] for x in serie["peninsula"]}:
             medias[codigo] = serie
     por_isla: dict[str, list] = {}
     actual = analisis.ultimo_dia(almacen)
