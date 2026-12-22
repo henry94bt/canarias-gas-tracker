@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gasolina en Canarias y en la península: precios e impuestos</title>
+<meta name="description" content="Diferencia de precio de la gasolina y el diésel entre Canarias y la península, su evolución en 2026 y los impuestos de cada territorio, con fuentes oficiales.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%2306264f'/%3E%3Crect x='3' y='3' width='10' height='4' fill='%23ffcc1a'/%3E%3Crect x='3' y='9' width='10' height='1.5' fill='%23fff'/%3E%3Crect x='3' y='11.5' width='10' height='1.5' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="web/css/estilo.css">
+</head>
+<body>
+<header class="barra">
+  <a class="marca" href="./">Canarias Gas Tracker</a>
+  <nav aria-label="Secciones">
+    <a href="./">Mapa y rutas</a>
+    <a href="comparativa.html" aria-current="page">Canarias y península</a>
+  </nav>
+</header>
+<main class="articulo">
+  <h1>Lo que cuesta repostar en Canarias y en la península</h1>
+  <p id="error" class="error" role="status" hidden></p>
+
+  <div class="filtros">
+    <div><label for="periodo">Periodo</label>
+      <select id="periodo">
+        <option value="30">Últimos 30 días</option>
+        <option value="90">Últimos 90 días</option>
+        <option value="0" selected>Todo, desde abril de 2026</option>
+      </select></div>
+    <div><label for="combustible">Combustible</label><select id="combustible"></select></div>
+  </div>
+
+  <dl class="marcador" id="marcador"></dl>
+  <p class="nota" id="fecha"></p>
+
+  <figure>
+    <div class="claves">
+      <span><i style="background:var(--serie-canarias)"></i>Canarias</span>
+      <span><i style="background:var(--serie-peninsula)"></i>Península</span>
+    </div>
+    <div id="grafico"></div>
+    <div class="globo" id="globo" hidden></div>
+    <figcaption id="pie-grafico"></figcaption>
+  </figure>
+
+  <h2>Mes a mes</h2>
+  <div class="tabla"><table>
+    <thead><tr><th>Mes</th><th class="n">Canarias, €/l</th><th class="n">Península, €/l</th><th class="n">Diferencia, €/l</th><th class="n">Diferencia, %</th><th class="n">Días con datos</th></tr></thead>
+    <tbody id="meses"></tbody>
+  </table></div>
+  <p class="nota">Media de los días en que hay datos de los dos territorios. Los días sin datos no se rellenan.</p>
+
+  <h2>Isla por isla</h2>
+  <div class="tabla"><table>
+    <thead><tr><th>Isla</th><th class="n">Media, €/l</th><th class="n">La más barata, €/l</th><th class="n">Gasolineras</th></tr></thead>
+    <tbody id="islas"></tbody>
+  </table></div>
+  <p class="nota" id="fecha-islas"></p>
+
+  <h2>Por qué no cuesta lo mismo</h2>
+  <p>Los impuestos son distintos, pero no lo explican todo. Un precio de surtidor suma el producto, llevarlo hasta la gasolinera, el margen de quien lo vende y los impuestos. Cambian las cuatro cosas.</p>
+
+  <h3>Los impuestos de cada sitio</h3>
+  <div class="tabla"><table>
+    <thead><tr><th></th><th>Canarias</th><th>Península</th></tr></thead>
+    <tbody>
+      <tr><th>Impuesto especial</th>
+        <td>Impuesto autonómico sobre combustibles derivados del petróleo: 26,5 céntimos por litro de gasolina 95 y 22,2 de diésel (<a href="https://www.boe.es/eli/es-cn/l/1986/07/28/5/con">Ley 5/1986, art. 9</a>).</td>
+        <td>Impuesto sobre Hidrocarburos: 47,3 céntimos por litro de gasolina 95 y 37,9 de diésel de forma ordinaria, sumando tipo general y especial (<a href="https://www.boe.es/buscar/act.php?id=BOE-A-1992-28741">Ley 38/1992, art. 50</a>). No se aplica en Canarias (art. 3).</td></tr>
+      <tr><th>Impuesto indirecto</th>
+        <td>IGIC. Los carburantes tienen un tipo propio del 1 %, y ahora mismo del 0 %.</td>
+        <td>IVA, tipo general del 21 % (<a href="https://www.boe.es/buscar/act.php?id=BOE-A-1992-28740">Ley 37/1992, art. 90</a>). Se calcula sobre el precio con el impuesto especial ya sumado. Canarias está fuera del IVA.</td></tr>
+      <tr><th>Medidas temporales de 2026</th>
+        <td>IGIC al 0 % desde abril (<a href="https://www.boe.es/diario_boe/txt.php?id=BOE-A-2026-12302">Decreto ley 3/2026</a>), prorrogado hasta el 31 de diciembre (<a href="https://www.gobiernodecanarias.org/boc/2026/196/3375.html">Decreto ley 6/2026</a>). La <a href="https://www3.gobiernodecanarias.org/tributos/atc/medidas-tributarias-por-la-crisis-en-oriente-medio">Agencia Tributaria Canaria</a> confirma que se aplica en diciembre.</td>
+        <td>IVA al 10 % hasta el 30 de junio (<a href="https://www.boe.es/eli/es/rdl/2026/03/20/7">RDL 7/2026</a>). Rebajas del impuesto de hidrocarburos: hubo en el tercer trimestre, hay otra de octubre a diciembre (<a href="https://www.boe.es/eli/es/rdl/2026/09/29/25">RDL 25/2026</a>) y sigue en enero de 2027 (<a href="https://www.boe.es/diario_boe/txt.php?id=BOE-A-2026-26787">RDL 49/2026</a>).</td></tr>
+    </tbody>
+  </table></div>
+  <p>Canarias tiene estas reglas por su <a href="https://www.boe.es/buscar/act.php?id=BOE-A-1994-15794">Régimen Económico y Fiscal</a>, que compensa la lejanía y la insularidad. En la Unión Europea eso encaja como región ultraperiférica (<a href="https://eur-lex.europa.eu/legal-content/ES/TXT/?uri=CELEX:12016E349">artículo 349 del Tratado de Funcionamiento</a>).</p>
+
+  <h3>Tipo, carga y precio no son lo mismo</h3>
+  <ul>
+    <li>El <strong>tipo</strong> es lo que dice la ley: un 21 % o 22,2 céntimos por litro.</li>
+    <li>La <strong>carga efectiva</strong> es lo que acabas pagando de impuestos en un litro. Depende del precio, porque el IVA es un porcentaje.</li>
+    <li>El <strong>precio final</strong> incluye además el producto, el transporte y los márgenes. Una rebaja de impuestos no llega siempre entera al surtidor.</li>
+  </ul>
+  <div id="ejemplo"></div>
+
+  <h3>Lo que no son impuestos</h3>
+  <ul>
+    <li><strong>Transporte.</strong> El combustible llega por mar y hay que repartirlo entre islas, con depósitos en cada una.</li>
+    <li><strong>Tamaño del mercado.</strong> Una isla pequeña vende menos litros para cubrir los mismos costes fijos.</li>
+    <li><strong>Competencia.</strong> Donde hay gasolineras de bajo coste, el precio de la zona suele ser menor. La tabla por islas da una idea, aunque no demuestra la causa.</li>
+    <li><strong>Precio internacional.</strong> Mueve el precio en los dos territorios a la vez.</li>
+  </ul>
+  <p>Este proyecto no mide cuánto pesa cada uno de estos factores; solo los precios finales.</p>
+
+  <h2>Cómo se calcula</h2>
+  <p>Media simple del precio de venta al público de todas las gasolineras que lo publican, sin ponderar por litros vendidos y sin descuentos de tarjetas ni aplicaciones. La península no incluye Baleares, Ceuta ni Melilla. La diferencia es el precio de Canarias menos el de la península: en negativo, Canarias es más barata.</p>
+  <p>Precios: <a href="https://geoportalgasolineras.es/">Geoportal de gasolineras</a> del Ministerio para la Transición Ecológica y el Reto Demográfico, que no participa en este proyecto ni lo respalda.</p>
+  <p class="nota">Normativa revisada el 22 de diciembre de 2026. El IGIC al 0 % acaba el 31 de diciembre y la rebaja estatal de enero, el 31 de enero de 2027: a partir de ahí hay que volver a mirarlo.</p>
+</main>
+<footer class="pie"><p>Canarias Gas Tracker, de <a href="https://hbtdata.es/">hbtdata</a>. <a href="https://github.com/henry94bt/canarias-gas-tracker">Código y datos</a>.</p></footer>
+<script type="module" src="web/js/comparativa.js"></script>
+</body>
+</html>

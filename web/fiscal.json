@@ -1,0 +1,14 @@
+{
+  "nota": "Tipos por litro, en euros. Cada periodo lleva su norma. Fuera de estas fechas la web no hace el cálculo: hay que revisar la norma y añadir un periodo.",
+  "revisado": "2026-12-22",
+  "periodos": [
+    {
+      "combustible": "diesel",
+      "desde": "2026-12-01",
+      "hasta": "2026-12-31",
+      "peninsula": { "especial": 0.179, "indirecto": 0.21 },
+      "canarias": { "especial": 0.222, "indirecto": 0 },
+      "norma": "RDL 25/2026 y RDL 49/2026 (estatal); Ley 5/1986 y Decreto ley 6/2026 (Canarias)"
+    }
+  ]
+}
