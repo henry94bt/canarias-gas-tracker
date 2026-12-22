@@ -1,11 +1,14 @@
 name: Actualizar precios
 
-# La segunda pasada solo pide los precios de hoy si la primera no los consiguió (--si-falta).
-# Las dos intentan recuperar los huecos de la última semana, si los hay.
+# GitHub no puede conectar con la API (docs/diagnostico-api.md): los precios los descarga y los sube
+# un equipo propio (docs/descarga-local.md). Este workflow salta al recibirlos y envía las alertas.
+# Por la tarde comprueba que llegaron: si falta el día, prueba a pedirlo y, si no puede, avisa.
 on:
+  push:
+    branches: [main]
+    paths: ['datos/historico/**']
   schedule:
-    - cron: '17 7 * * *'
-    - cron: '47 13 * * *'
+    - cron: '47 18 * * *'
   workflow_dispatch:
 
 permissions:
