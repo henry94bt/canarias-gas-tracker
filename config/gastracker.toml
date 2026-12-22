@@ -1,0 +1,34 @@
+# Configuración del proyecto. Aquí no van secretos: esos se leen del entorno.
+
+[api]
+base = "https://energia.serviciosmin.gob.es/ServiciosRESTCarburantes/PreciosCarburantes"
+agente = "fuel-price-client/2.0"   # identificación honesta; no se imita a un navegador
+timeout_conexion = 10
+timeout_lectura = 60
+intentos = 4
+espera_base = 20                   # segundos: 20, 40, 80 (más un pequeño azar)
+espera_maxima = 300
+pausa_entre_peticiones = 1.0
+minimo_nacional = 8000             # menos estaciones que esto = respuesta parcial
+minimo_canarias = 400
+
+[calidad]
+minimo_general = 0.40              # €/l; fuera de rango se descarta
+maximo_general = 3.50
+desviacion_mediana = 0.30          # ±30 % sobre la mediana del día: se guarda como "revisar"
+salto_maximo = 0.20                # ±20 % sobre su último precio válido: "revisar"
+
+[calidad.rangos]                   # rangos propios por combustible (€/l)
+g95 = [0.70, 2.80]
+g98 = [0.80, 3.00]
+diesel = [0.70, 2.80]
+glp = [0.40, 2.00]
+
+[recuperacion]
+dias_maximos = 7                   # huecos recientes que el proceso diario intenta recuperar
+
+[web]
+horas_vigencia = 36                # pasado este plazo, la web avisa de que el precio no es actual
+
+[ranking]
+puestos = 7
