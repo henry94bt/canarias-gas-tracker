@@ -1,4 +1,4 @@
-﻿# Vídeos y grabaciones
+# Vídeos y grabaciones
 *.mp4
 *.mov
 
@@ -11,3 +11,12 @@ venv/
 # Sistema
 .DS_Store
 Thumbs.db
+
+# Proyecto
+salida/
+config/alertas.toml
+datos/.bloqueo
+*.tmp
+.pytest_cache/
+.ruff_cache/
+.env

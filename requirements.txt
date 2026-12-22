@@ -1,0 +1,13 @@
+# Dependencias de ejecución, con todas las versiones fijadas.
+requests==2.34.2
+pandas==3.1.2
+pyarrow==27.0.0
+pillow==13.0.0
+tzdata==2026.6
+# Arrastradas por las anteriores
+certifi==2026.11.20
+charset-normalizer==3.5.3
+idna==3.22
+numpy==2.5.5
+python-dateutil==4.0.0
+urllib3==2.8.1

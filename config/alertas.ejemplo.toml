@@ -1,0 +1,16 @@
+# Copia este archivo como config/alertas.toml (git lo ignora) o pega su contenido en el
+# secreto ALERTAS_CONFIG de GitHub. Este repositorio es público: no subas tus favoritas.
+#
+# Busca el identificador de una estación con:
+#   python -m gastracker estaciones "agaete"
+
+umbral = 0.01              # bajada mínima en €/l para avisar
+
+[[favorita]]
+estacion = "7764"          # Shell Agaete
+combustibles = ["g95", "diesel"]
+
+[[favorita]]
+estacion = "7901"          # Disa Agaete
+combustibles = ["diesel"]
+umbral = 0.03              # umbral propio

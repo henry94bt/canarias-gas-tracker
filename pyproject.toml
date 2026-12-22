@@ -1,0 +1,21 @@
+[project]
+name = "canarias-gas-tracker"
+version = "2.0.0"
+description = "Precios de carburantes en Canarias con datos oficiales"
+requires-python = ">=3.12"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S", "C4", "SIM", "PTH"]
+ignore = ["S311"]            # random solo reparte los reintentos en el tiempo
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S101", "S105", "S106", "S603", "S607"]
+"herramientas/*" = ["S603", "S607"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q --strict-markers"

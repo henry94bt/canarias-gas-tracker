@@ -1,0 +1,28 @@
+name: Diagnóstico de la API
+
+# Comprueba si la API responde desde las máquinas de GitHub. Hace dos peticiones y no guarda nada.
+# Se lanza a mano; el disparador por push solo salta al cambiar este archivo en la rama de trabajo.
+on:
+  workflow_dispatch:
+  push:
+    branches: [feature/gas-tracker-evolution]
+    paths: ['.github/workflows/diagnostico_api.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  probar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+          cache: pip
+      - run: python -m pip install --quiet -r requirements.txt
+      - run: python -m gastracker diagnostico
+      - run: python -m gastracker actualizar --sin-recuperar
