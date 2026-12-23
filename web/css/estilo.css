@@ -25,7 +25,7 @@ a { color: var(--azul); }
 .barra { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem 1.75rem; padding: .7rem 1.25rem; background: var(--azul); color: var(--blanco); }
 .barra a { color: inherit; text-decoration: none; }
 .marca { font: 700 1.35rem/1.2 var(--rotulo); border-left: .4rem solid var(--amarillo); padding-left: .6rem; }
-.barra nav { display: flex; gap: 1.25rem; }
+.barra nav { display: flex; flex-wrap: wrap; gap: 0 1.25rem; }
 .barra nav a { padding: .3rem 0; border-bottom: 3px solid transparent; font-weight: 500; }
 .barra nav a:hover { border-color: rgb(255 255 255 / .5); }
 .barra nav a[aria-current] { border-color: var(--amarillo); }
@@ -154,6 +154,7 @@ svg.grafico text { fill: var(--gris); }
   .panel { overflow: visible; }
   .lienzo { order: -1; height: 56dvh; }
   .barra .fecha { margin-left: 0; width: 100%; }
+  .barra nav { column-gap: .9rem; }
   .marcador { grid-template-columns: 1fr 1fr; }
   .marcador > div:last-child { grid-column: 1 / -1; border-left: 0; border-top: 1px solid #1d4377; }
 }

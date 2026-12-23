@@ -2,7 +2,7 @@
 
 Daily fuel prices for every petrol station in the Canary Islands, from official data: a validated historical dataset, a static website that works out whether a detour is worth it, and Telegram alerts.
 
-**[Open the website](https://henry94bt.github.io/canarias-gas-tracker/)** · [Documentación en español](README.es.md)
+**[Open the website](https://henry94bt.github.io/canarias-gas-tracker/)** · [Telegram channel](https://t.me/gasolinacanarias) (in Spanish) · [Documentación en español](README.es.md)
 
 ![Map with the price of each petrol station in the Canary Islands](docs/capturas/mapa.png)
 
@@ -45,7 +45,7 @@ There is no server and no database to pay for: Git stores one small Parquet file
 
 - **Route calculator:** adds the cost of the detour to the price at the pump, and says so when it is not worth it.
 - **Canary Islands against mainland Spain**, with the tax difference explained.
-- **Personal Telegram alerts**, and a daily message for a public channel, off until configured.
+- **Telegram:** personal price alerts and a daily message on a public channel.
 - **Integrity tools:** verification, backup and restore commands with file hashes.
 
 ![Petrol stations on a route, sorted by total cost](docs/capturas/ruta.png)

@@ -2,7 +2,7 @@
 
 Precio de los carburantes en todas las gasolineras de Canarias, con datos oficiales y actualización diaria. Mapa, buscador de la gasolinera que más compensa en tu ruta, comparativa con la península, histórico, alertas por Telegram e imagen semanal para redes.
 
-**Web:** https://henry94bt.github.io/canarias-gas-tracker/
+**Web:** https://henry94bt.github.io/canarias-gas-tracker/ · **Canal de Telegram:** https://t.me/gasolinacanarias
 
 ![Mapa con los precios de las gasolineras de Canarias](docs/capturas/mapa.png)
 
