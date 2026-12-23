@@ -59,6 +59,7 @@ La web necesita un servidor, aunque sea ese: abriendo `index.html` con doble cli
 | `estaciones "texto"` | Busca una estación y su identificador |
 | `ranking [--modo islas\|general] [--isla] [--combustible]` | Imagen en `salida/` |
 | `alertas [--simular]`, `probar-telegram` | Avisos de bajadas |
+| `canal [--simular]` | Mensaje diario del canal público de Telegram |
 | `verificar`, `copia ZIP`, `restaurar ZIP` | Integridad y copias |
 | `reclasificar` | Reaplica las reglas de anomalía a todo el histórico, por si cambias los umbrales |
 | `diagnostico` | Prueba el acceso a la API |
@@ -74,7 +75,7 @@ Los parámetros están en [`config/gastracker.toml`](config/gastracker.toml): re
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | Alertas y aviso de fallos |
 | `ALERTAS_CONFIG` | Favoritas, en vez de `config/alertas.toml` |
 
-Paso a paso: [docs/telegram.md](docs/telegram.md).
+Paso a paso: [docs/telegram.md](docs/telegram.md). Para el canal público hace falta además la variable `TELEGRAM_CANAL`: [docs/canal-telegram.md](docs/canal-telegram.md).
 
 ## GitHub Actions
 

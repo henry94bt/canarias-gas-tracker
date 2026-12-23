@@ -21,7 +21,7 @@ def sin_red(monkeypatch):
         raise AssertionError("Un test intentó conectarse a la red")
 
     monkeypatch.setattr("socket.socket.connect", prohibido)
-    for v in ("TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID", "ALERTAS_CONFIG"):
+    for v in ("TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID", "TELEGRAM_CANAL", "ALERTAS_CONFIG"):
         monkeypatch.delenv(v, raising=False)
 
 

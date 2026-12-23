@@ -133,7 +133,10 @@ class Telegram:
         texto = f"{b.id_estacion}|{b.combustible}|{b.fecha}|{b.ahora:.3f}"
         return hmac.new(self._token.encode(), texto.encode(), hashlib.sha256).hexdigest()
 
-    def enviar(self, texto: str) -> None:
+    def enviar(self, texto: str, html: bool = False, silencio: bool = False) -> None:
+        extra = {"parse_mode": "HTML"} if html else {}
+        if silencio:
+            extra["disable_notification"] = True
         try:
             r = self._sesion.post(
                 f"https://api.telegram.org/bot{self._token}/sendMessage",
@@ -141,6 +144,7 @@ class Telegram:
                     "chat_id": self._chat,
                     "text": texto,
                     "link_preview_options": {"is_disabled": True},
+                    **extra,
                 },
                 timeout=(10, 20),
             )

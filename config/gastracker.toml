@@ -32,3 +32,9 @@ horas_vigencia = 36                # pasado este plazo, la web avisa de que el p
 
 [ranking]
 puestos = 7
+
+[canal]                            # mensaje diario del canal público de Telegram
+combustibles = ["g95", "diesel"]
+bajada_minima = 0.05               # €/l; con menos saldrían demasiadas
+bajadas_maximas = 5
+web = "https://henry94bt.github.io/canarias-gas-tracker/"

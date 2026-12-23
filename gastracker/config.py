@@ -44,6 +44,7 @@ class Config:
     recuperacion: dict = field(default_factory=dict)
     web: dict = field(default_factory=dict)
     ranking: dict = field(default_factory=dict)
+    canal: dict = field(default_factory=dict)
 
     @property
     def historico(self) -> Path:
@@ -64,6 +65,10 @@ class Config:
     @property
     def estado_alertas(self) -> Path:
         return self.raiz / "datos" / "estado" / "alertas_enviadas.json"
+
+    @property
+    def estado_canal(self) -> Path:
+        return self.raiz / "datos" / "estado" / "canal.json"
 
     def rango(self, combustible: str) -> tuple[float, float]:
         minimo, maximo = self.calidad.get("rangos", {}).get(

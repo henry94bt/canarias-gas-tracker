@@ -9,7 +9,7 @@ import sys
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
-from . import alertas, analisis, diagnostico, proceso, ranking, registro, web_datos
+from . import alertas, analisis, canal, diagnostico, proceso, ranking, registro, web_datos
 from .almacen import Almacen, bloqueo
 from .api import ClienteAPI
 from .config import NOMBRES, RAIZ, Config, cargar
@@ -53,6 +53,16 @@ def _recuperar(cfg: Config, a: argparse.Namespace) -> None:
 def _alertas(cfg: Config, a: argparse.Namespace) -> None:
     n = alertas.avisar(cfg, alertas.Telegram.del_entorno(), simular=a.simular)
     print(f"{'Bajadas encontradas' if a.simular else 'Avisos enviados'}: {n}")
+
+
+def _canal(cfg: Config, a: argparse.Namespace) -> None:
+    if a.simular:
+        texto = canal.redactar(cfg, a.dia or proceso.hoy_en_canarias())
+        print(texto or "No hay precios de ese día para publicar")
+        return
+    if a.dia:
+        raise ErrorConfiguracion("--dia solo vale con --simular")
+    print("Publicado" if canal.publicar(cfg, canal.del_entorno()) else "No se publicó nada")
 
 
 def _telegram(texto: str) -> None:
@@ -164,6 +174,9 @@ def _opciones() -> argparse.ArgumentParser:
 
     s = orden("alertas", _alertas, "Avisa por Telegram de las bajadas de tus favoritas")
     s.add_argument("--simular", action="store_true", help="las muestra sin enviar nada")
+    s = orden("canal", _canal, "Publica el mensaje del día en el canal público de Telegram")
+    s.add_argument("--simular", action="store_true", help="lo muestra sin enviar nada")
+    s.add_argument("--dia", type=date.fromisoformat, help="otro día, solo para simular")
     orden(
         "probar-telegram",
         lambda cfg, a: _telegram("✅ Canarias Gas Tracker: las alertas funcionan."),
